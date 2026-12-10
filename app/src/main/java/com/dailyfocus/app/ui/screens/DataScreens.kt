@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -61,10 +63,10 @@ fun ReportsScreen(vm: MainViewModel, nav: NavHostController) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Statistics", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { nav.navigate("review") }) { Icon(androidx.compose.material.icons.Icons.Filled.Insights, "Weekly review") }
-                if (cfg.features.achievements) IconButton(onClick = { nav.navigate("achievements") }) { Icon(androidx.compose.material.icons.Icons.Filled.EmojiEvents, "Achievements") }
-                IconButton(onClick = { nav.navigate("streaks") }) { Icon(androidx.compose.material.icons.Icons.Filled.LocalFireDepartment, "Streaks") }
-                IconButton(onClick = { nav.navigate("settings") }) { Icon(androidx.compose.material.icons.Icons.Filled.Settings, "Settings") }
+                IconButton(onClick = { nav.navigate("review") }) { Icon(Icons.Filled.Insights, "Weekly review") }
+                if (cfg.features.achievements) IconButton(onClick = { nav.navigate("achievements") }) { Icon(Icons.Filled.EmojiEvents, "Achievements") }
+                IconButton(onClick = { nav.navigate("streaks") }) { Icon(Icons.Filled.LocalFireDepartment, "Streaks") }
+                IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Filled.Settings, "Settings") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(range == 0, { range = 0 }, label = { Text("Day", maxLines = 1, overflow = TextOverflow.Ellipsis) })
@@ -467,7 +469,7 @@ fun BackupScreen(vm: MainViewModel, nav: NavHostController) {
                     enabled = toDelete.isNotEmpty(), onClick = { confirmDelete = true },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                     modifier = Modifier.weight(1f),
-                ) { Icon(androidx.compose.material.icons.Icons.Filled.Delete, null); Spacer(Modifier.width(6.dp)); Text("Delete selected", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                ) { Icon(Icons.Filled.Delete, null); Spacer(Modifier.width(6.dp)); Text("Delete selected", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 OutlinedButton(
                     onClick = { confirmFactory = true }, modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
