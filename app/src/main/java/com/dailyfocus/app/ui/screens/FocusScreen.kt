@@ -1,6 +1,7 @@
 package com.dailyfocus.app.ui.screens
 
 import android.app.Activity
+import androidx.compose.ui.text.style.TextOverflow
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -34,6 +35,7 @@ import com.dailyfocus.app.ui.MainViewModel
 import com.dailyfocus.app.ui.UiDialog
 import com.dailyfocus.app.ui.components.*
 import com.dailyfocus.app.ui.theme.DF
+import com.dailyfocus.app.ui.theme.classColor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -43,10 +45,12 @@ fun FocusScreen(vm: MainViewModel, nav: NavHostController) {
     val task by vm.activeTask.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val day by vm.openDay.collectAsStateWithLifecycle()
+    val classes by vm.classifications.collectAsStateWithLifecycle()
     val now by vm.ticker.collectAsStateWithLifecycle(initialValue = vm.time.now())
     val cfg = settings ?: return
     val t = DF.tokens
     var fullScreen by remember { mutableStateOf(cfg.timer.fullScreenFocus) }
+    var confirmComplete by remember { mutableStateOf(false) }
 
     // Keep the screen awake while a timer runs, if enabled.
     val activity = LocalContext.current as? Activity
@@ -61,6 +65,8 @@ fun FocusScreen(vm: MainViewModel, nav: NavHostController) {
     }
     val snap = TimerMath.snapshot(timer, now)
     val breakSession by produceState<BreakSession?>(null, timer.breakSessionId) { value = timer.breakSessionId?.let { vm.db.breaks().get(it) } }
+    val cls = classes.firstOrNull { it.id == task?.classificationId }
+    val isBreak = timer.mode == TimerMode.BREAK || TimerMath.isBreakPhase(timer.phase)
     val title = when (timer.mode) {
         TimerMode.BREAK -> breakSession?.name ?: "Break"
         else -> task?.name ?: ""
@@ -73,9 +79,21 @@ fun FocusScreen(vm: MainViewModel, nav: NavHostController) {
     val progress = if (timer.phasePlannedMs > 0) (snap.phaseElapsedMs.toFloat() / timer.phasePlannedMs).coerceIn(0f, 1f) else ((snap.phaseElapsedMs / 1000) % 60) / 60f
     val ringColor = when {
         snap.phaseOvertimeMs > 0 -> t.warning
-        TimerMath.isBreakPhase(timer.phase) || timer.mode == TimerMode.BREAK -> t.breakColor
+        isBreak -> t.go
         timer.mode == TimerMode.WORKOUT -> t.gym
         else -> MaterialTheme.colorScheme.primary
+    }
+    val sessionsPlanned = if (timer.timerType == TimerType.POMODORO && cfg.timer.focusMin > 0) ((timer.taskPlannedMs / 60_000L + cfg.timer.focusMin - 1) / cfg.timer.focusMin).toInt().coerceAtLeast(1) else 0
+    val sessionNow = timer.completedFocusCount + if (timer.phase == Phase.FOCUS) 1 else 0
+    val caption = when {
+        timer.paused -> "Paused · tap play to continue"
+        snap.phaseOvertimeMs > 0 && isBreak -> "Break is over · back to work?"
+        snap.phaseOvertimeMs > 0 -> "Planned time reached · overtime is tracked"
+        timer.phase == Phase.FOCUS -> "Stay focused for ${cfg.timer.focusMin} minutes"
+        timer.phase == Phase.SHORT_BREAK || timer.phase == Phase.LONG_BREAK -> "Take a break for ${TimeUtil.formatDuration(timer.phasePlannedMs, false)}"
+        timer.phase == Phase.WORKOUT_REST -> "Rest, then start the next set"
+        timer.mode == TimerMode.BREAK -> "Enjoy your break"
+        else -> phaseName(timer)
     }
 
     Column(
@@ -84,27 +102,60 @@ fun FocusScreen(vm: MainViewModel, nav: NavHostController) {
         verticalArrangement = Arrangement.spacedBy(t.spacing),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(phaseName(timer), color = t.textSecondary)
-            }
+            Text(if (timer.timerType == TimerType.POMODORO) "Pomodoro timer" else if (timer.mode == TimerMode.WORKOUT) "Workout" else "Focus", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButton(onClick = { fullScreen = !fullScreen }) { Icon(if (fullScreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, if (fullScreen) "Exit full screen" else "Full-screen focus") }
+            IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Filled.Settings, "Settings") }
         }
-        Box(Modifier.fillMaxWidth(if (fullScreen) 0.95f else 0.75f).aspectRatio(1f), contentAlignment = Alignment.Center) {
+        // task header card
+        DFCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (timer.mode == TimerMode.BREAK) CategoryIcon(null, size = 42.dp, iconName = "coffee", colorOverride = t.breakColor)
+                else CategoryIcon(cls, size = 42.dp, iconName = task?.icon, colorOverride = task?.colorHex?.let { com.dailyfocus.app.ui.theme.hex(it, classColor(cls)) })
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(if (timer.taskPlannedMs > 0) "${timer.taskPlannedMs / 60_000} mins" else phaseName(timer), style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                }
+                if (sessionsPlanned > 0) Column(horizontalAlignment = Alignment.End) {
+                    Text("$sessionNow/$sessionsPlanned", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("${cfg.timer.focusMin} mins", style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                }
+            }
+        }
+        // ring with knob
+        Box(Modifier.fillMaxWidth(if (fullScreen) 0.92f else 0.72f).aspectRatio(1f), contentAlignment = Alignment.Center) {
             val track = MaterialTheme.colorScheme.surfaceVariant
+            val knob = MaterialTheme.colorScheme.surface
             Canvas(Modifier.fillMaxSize()) {
-                val stroke = size.minDimension * 0.06f
-                val inset = stroke / 2
-                drawArc(track, 0f, 360f, false, Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
-                drawArc(ringColor, -90f, 360f * progress, false, Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round))
+                val stroke = size.minDimension * 0.05f
+                val inset = stroke
+                val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+                drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+                drawArc(ringColor, -90f, 360f * progress, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+                val angle = Math.toRadians((-90f + 360f * progress).toDouble())
+                val r = arcSize.width / 2f
+                val k = Offset(center.x + (r * kotlin.math.cos(angle)).toFloat(), center.y + (r * kotlin.math.sin(angle)).toFloat())
+                drawCircle(ringColor, radius = stroke * 0.95f, center = k)
+                drawCircle(knob, radius = stroke * 0.45f, center = k)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Timer $big, ${if (timer.paused) "paused" else "running"}" }) {
-                Text(big, fontSize = if (fullScreen) 64.sp else 52.sp, fontWeight = FontWeight.Bold, color = if (snap.phaseOvertimeMs > 0) t.warning else MaterialTheme.colorScheme.onBackground)
-                Text(if (timer.paused) "Paused" else if (snap.phaseOvertimeMs > 0) "Overtime" else if (snap.phaseRemainingMs != null) "remaining" else "elapsed", color = t.textSecondary)
+                Text(big, fontSize = if (fullScreen) 64.sp else 54.sp, fontWeight = FontWeight.Bold, color = if (snap.phaseOvertimeMs > 0) t.warning else MaterialTheme.colorScheme.onBackground)
+                Text(if (sessionsPlanned > 0 && !isBreak) "$sessionNow of $sessionsPlanned sessions" else phaseName(timer), color = t.textSecondary, style = MaterialTheme.typography.bodyMedium)
             }
         }
+        Text(caption, color = t.textSecondary, style = MaterialTheme.typography.bodyMedium)
+        // primary controls: restart · play/pause · complete
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            OutlinedIconButton(onClick = { vm.restartInterval() }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.Replay, "Restart interval") }
+            RoundAction(
+                if (timer.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (timer.paused) "Resume" else "Pause",
+                if (timer.paused) t.go else t.stop, { if (timer.paused) vm.resume() else vm.pause() }, size = 76.dp,
+            )
+            if (timer.mode == TimerMode.BREAK) OutlinedIconButton(onClick = { vm.endBreak(resumePrevious = true) }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.Stop, "End break") }
+            else OutlinedIconButton(onClick = { confirmComplete = true }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.Check, if (timer.mode == TimerMode.WORKOUT) "Finish workout" else "Complete task") }
+        }
         if (!fullScreen) {
-            // Detail metrics
+            TimerControlsRow(vm, compact = false, showPrimary = false)
             val focusSoFar = (task?.focusMs ?: 0)
             DFCard {
                 val rows = buildList {
@@ -131,10 +182,14 @@ fun FocusScreen(vm: MainViewModel, nav: NavHostController) {
                 }
             }
         }
-        TimerControlsRow(vm, compact = false)
         if (timer.mode == TimerMode.WORKOUT && cfg.features.exerciseTracking) WorkoutPanel(vm, timer)
         if (!fullScreen && task != null && timer.mode != TimerMode.BREAK) ChecklistPanel(vm, task!!.id)
     }
+    if (confirmComplete) ConfirmDialog(
+        title = if (timer.mode == TimerMode.WORKOUT) "Finish workout?" else "Complete task?",
+        text = "The timer stops and the time is saved to history. You can undo completion from the task page.",
+        confirm = "Complete", onConfirm = { vm.complete() }, onDismiss = { confirmComplete = false },
+    )
 }
 
 @Composable
@@ -145,62 +200,69 @@ private fun IdleFocus(vm: MainViewModel, nav: NavHostController, day: DaySession
     val tasks by remember(date) { vm.tasks.observeDate(date) }.collectAsStateWithLifecycle(emptyList())
     val pending = tasks.filter { it.status == TaskStatus.PENDING || it.status == TaskStatus.PAUSED }.sortedWith(compareBy({ it.plannedStartMin ?: Int.MAX_VALUE }, { it.sortOrder }))
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Focus", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Focus", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Filled.Settings, "Settings") }
+        }
         Text(
             if (day == null) "Start a task to begin. The day starts automatically." else if (day.state == DayState.PAUSED) "The day is paused." else "Nothing is running. Untracked time counts as idle.",
             color = DF.tokens.textSecondary,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (day?.state == DayState.ACTIVE && settings?.features?.breakManagement == true) OutlinedButton(onClick = { vm.dialog = UiDialog.TakeBreak(false) }) { Text("Take a break") }
-            if (day == null) Button(onClick = { vm.startDay() }) { Text("Start Day") }
-            if (day?.state == DayState.PAUSED) Button(onClick = { vm.resumeDay() }) { Text("Resume Day") }
+            if (day?.state == DayState.ACTIVE && settings?.features?.breakManagement == true) OutlinedButton(onClick = { vm.dialog = UiDialog.TakeBreak(false) }) { Text("Take a break", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (day == null) Button(onClick = { vm.startDay() }) { Text("Start Day", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (day?.state == DayState.PAUSED) Button(onClick = { vm.resumeDay() }) { Text("Resume Day", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        SectionTitle("Start a task")
-        if (pending.isEmpty()) EmptyState("No pending tasks", "Add a task to get started.") { Button(onClick = { nav.navigate("task/new?date=$date") }) { Text("Add task") } }
+        SectionHeader("Start a task")
+        if (pending.isEmpty()) BigEmptyState(Icons.Filled.Timer, "Nothing to focus on", "Add a task to start a focus session.") { Button(onClick = { nav.navigate("task/new?date=$date") }) { Text("Add task", maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         pending.forEach { tk ->
             TaskRow(tk, classes.firstOrNull { it.id == tk.classificationId }, settings?.schedule?.use24h ?: false, onClick = { nav.navigate("taskdetail/${tk.id}") }) {
-                FilledTonalIconButton(onClick = { vm.startTask(tk.id) }) { Icon(Icons.Filled.PlayArrow, "Start ${tk.name}") }
+                RoundAction(Icons.Filled.PlayArrow, "Start ${tk.name}", DF.tokens.go, { vm.startTask(tk.id) })
             }
         }
     }
 }
 
 /** Context-sensitive timer controls shared by the dashboard card and the focus screen. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TimerControlsRow(vm: MainViewModel, compact: Boolean) {
+fun TimerControlsRow(vm: MainViewModel, compact: Boolean, showPrimary: Boolean = true) {
     val timer by vm.timer.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val cfg = settings ?: return
     var confirmComplete by remember { mutableStateOf(false) }
     val isBreak = TimerMath.isBreakPhase(timer.phase) || timer.mode == TimerMode.BREAK
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (timer.paused) Button(onClick = { vm.resume() }, Modifier.weight(1f)) { Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Resume") }
-            else OutlinedButton(onClick = { vm.pause() }, Modifier.weight(1f)) { Icon(Icons.Filled.Pause, null); Spacer(Modifier.width(4.dp)); Text("Pause") }
+        if (showPrimary) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (timer.paused) ControlButton(Icons.Filled.PlayArrow, "Resume", { vm.resume() }, Modifier.weight(1f))
+            else ControlButton(Icons.Filled.Pause, "Pause", { vm.pause() }, Modifier.weight(1f))
             when {
-                timer.mode == TimerMode.BREAK -> Button(onClick = { vm.endBreak(resumePrevious = true) }, Modifier.weight(1f)) { Text("End break") }
-                timer.mode == TimerMode.WORKOUT && timer.phase == Phase.WORKOUT_REST -> Button(onClick = { vm.endBreak() }, Modifier.weight(1f)) { Text("Skip rest") }
-                timer.mode == TimerMode.WORKOUT -> Button(onClick = { vm.completeSet() }, Modifier.weight(1f)) { Text("Set done") }
-                isBreak -> Button(onClick = { vm.endBreak() }, Modifier.weight(1f)) { Text(if (timer.timerType == TimerType.POMODORO) "Skip break" else "End break") }
-                cfg.features.breakManagement -> OutlinedButton(onClick = { vm.dialog = UiDialog.TakeBreak(true) }, Modifier.weight(1f)) { Icon(Icons.Filled.Coffee, null); Spacer(Modifier.width(4.dp)); Text("Break") }
+                timer.mode == TimerMode.BREAK -> ControlButton(Icons.Filled.Stop, "End break", { vm.endBreak(resumePrevious = true) }, Modifier.weight(1f))
+                timer.mode == TimerMode.WORKOUT && timer.phase == Phase.WORKOUT_REST -> ControlButton(Icons.Filled.SkipNext, "Skip rest", { vm.endBreak() }, Modifier.weight(1f))
+                timer.mode == TimerMode.WORKOUT -> ControlButton(Icons.Filled.DoneAll, "Set done", { vm.completeSet() }, Modifier.weight(1f))
+                isBreak -> ControlButton(Icons.Filled.SkipNext, if (timer.timerType == TimerType.POMODORO) "Skip break" else "End break", { vm.endBreak() }, Modifier.weight(1f))
+                cfg.features.breakManagement -> ControlButton(Icons.Filled.Coffee, "Break", { vm.dialog = UiDialog.TakeBreak(true) }, Modifier.weight(1f))
             }
-            if (timer.mode != TimerMode.BREAK) Button(onClick = { confirmComplete = true }, Modifier.weight(1f)) { Icon(Icons.Filled.Check, null); Spacer(Modifier.width(4.dp)); Text(if (timer.mode == TimerMode.WORKOUT) "Finish" else "Complete") }
+            if (timer.mode != TimerMode.BREAK) ControlButton(Icons.Filled.Check, if (timer.mode == TimerMode.WORKOUT) "Finish" else "Done", { confirmComplete = true }, Modifier.weight(1f), primary = true)
         }
         if (!compact) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = { vm.extend(5) }, label = { Text("+5 min") })
-                AssistChip(onClick = { vm.extend(10) }, label = { Text("+10 min") })
-                AssistChip(onClick = { vm.restartInterval() }, label = { Text("Restart interval") })
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                run {
+                    if (isBreak && timer.mode == TimerMode.TASK) AssistChip(onClick = { vm.endBreak() }, label = { Text("Skip break", maxLines = 1, overflow = TextOverflow.Ellipsis) }, leadingIcon = { Icon(Icons.Filled.SkipNext, null, Modifier.size(18.dp)) })
+                    if (!isBreak && timer.mode == TimerMode.TASK && cfg.features.breakManagement) AssistChip(onClick = { vm.dialog = UiDialog.TakeBreak(true) }, label = { Text("Take a break", maxLines = 1, overflow = TextOverflow.Ellipsis) }, leadingIcon = { Icon(Icons.Filled.Coffee, null, Modifier.size(18.dp)) })
+                }
+                AssistChip(onClick = { vm.extend(5) }, label = { Text("+5 min", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                AssistChip(onClick = { vm.extend(10) }, label = { Text("+10 min", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 if (timer.mode == TimerMode.TASK && timer.timerType == TimerType.POMODORO && timer.phase == Phase.FOCUS && timer.phaseAlerted)
-                    AssistChip(onClick = { vm.continueFocus() }, label = { Text("Next focus") })
-            }
-            if (timer.mode == TimerMode.WORKOUT && timer.phase == Phase.WORKOUT) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = { vm.startRest() }, label = { Text("Start rest") })
-            }
-            if (timer.mode == TimerMode.TASK && timer.taskId != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { vm.skipTask(timer.taskId!!) }) { Text("Skip task") }
-                    TextButton(onClick = { vm.run { vm.engine.pause(timer.executionId) }; vm.message("Paused. Reschedule the remaining work from the task's page.") }) { Text("Reschedule remaining…") }
+                    AssistChip(onClick = { vm.continueFocus() }, label = { Text("Next focus", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                if (timer.mode == TimerMode.WORKOUT && timer.phase == Phase.WORKOUT) {
+                    AssistChip(onClick = { vm.completeSet() }, label = { Text("Set done", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                    AssistChip(onClick = { vm.startRest() }, label = { Text("Start rest", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                }
+                if (timer.mode == TimerMode.WORKOUT && timer.phase == Phase.WORKOUT_REST) AssistChip(onClick = { vm.endBreak() }, label = { Text("Skip rest", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                if (timer.mode == TimerMode.TASK && timer.taskId != null) {
+                    AssistChip(onClick = { vm.skipTask(timer.taskId!!) }, label = { Text("Skip task", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                    AssistChip(onClick = { vm.run { vm.engine.pause(timer.executionId) }; vm.message("Paused. Reschedule the remaining work from the task's page.") }, label = { Text("Reschedule rest", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
             }
         }

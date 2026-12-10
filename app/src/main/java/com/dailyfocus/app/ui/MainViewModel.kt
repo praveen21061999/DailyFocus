@@ -53,6 +53,9 @@ class MainViewModel @Inject constructor(
     val alarms: AlarmScheduler,
     val db: AppDatabase,
     val time: TimeSource,
+    val extras: com.dailyfocus.app.data.repo.ExtrasRepository,
+    val sound: com.dailyfocus.app.service.FocusSoundPlayer,
+    val guard: com.dailyfocus.app.service.FocusGuard,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -97,13 +100,43 @@ class MainViewModel @Inject constructor(
                     dialog = UiDialog.LateStart(p, names)
                 }
             }
-            is OpResult.DayEnded -> dialog = UiDialog.Summary(r.summary)
+            is OpResult.DayEnded -> { dialog = UiDialog.Summary(r.summary); checkAchievements() }
             is OpResult.Generated -> message(if (r.added > 0) "${r.added} tasks added${r.template?.let { " from ${it.name}" } ?: ""}" else "No new tasks to add (duplicates are skipped).")
         }
     }
 
     // ---------------------------------------------------------------- day
-    fun startDay(templateId: String? = null) = run { engine.startDay(time.today(), templateId) }
+    fun startDay(templateId: String? = null) = run {
+        runCatching { extras.importCalendar(time.today()) }
+        engine.startDay(time.today(), templateId)
+    }
+
+    /** Prepares a date for display: recurring occurrences and (if enabled) calendar events. */
+    suspend fun ensureDate(date: String) {
+        val d = java.time.LocalDate.parse(date)
+        tasks.ensureRecurring(d)
+        runCatching { extras.importCalendar(d) }
+    }
+
+    fun startNextTask() {
+        viewModelScope.launch {
+            val next = engine.nextPendingTask() ?: tasks.tasksFor(today()).filter { it.status == TaskStatus.PENDING || it.status == TaskStatus.PAUSED }
+                .sortedWith(compareBy({ it.plannedStartMin ?: Int.MAX_VALUE }, { it.sortOrder })).firstOrNull()
+            if (next == null) message("No pending task. Tap + to add one.") else startTask(next.id)
+        }
+    }
+
+    /** Checks achievements and celebrates new ones. */
+    fun checkAchievements() {
+        viewModelScope.launch {
+            val fresh = runCatching { extras.newlyUnlocked() }.getOrDefault(emptyList())
+            val cfg = settingsStore.current()
+            fresh.forEach { a ->
+                message("🏆 Achievement unlocked: ${a.title}")
+                notifier.postEvent(com.dailyfocus.app.engine.EngineEvent(com.dailyfocus.app.data.settings.NotificationEvents.ACHIEVEMENT, "🏆 ${a.title}", a.description), cfg)
+            }
+        }
+    }
     fun pauseDay() = run { engine.pauseDay() }
     fun resumeDay() = run { engine.resumeDay() }
     fun reopenDay(date: String) = run { engine.reopenDay(java.time.LocalDate.parse(date)) }
@@ -128,7 +161,7 @@ class MainViewModel @Inject constructor(
     fun pause() = run { engine.pause(timer.value.executionId) }
     fun resume() = run { engine.resume(timer.value.executionId) }
     fun complete() = run { engine.complete(timer.value.executionId) }
-    fun completeTask(id: String) = run { engine.completeTask(id) }
+    fun completeTask(id: String) = run { engine.completeTask(id).also { checkAchievements() } }
     fun skipTask(id: String) = run { engine.skipTask(id) }
     fun undoComplete(id: String) = run { engine.undoComplete(id) }
     fun takeBreak(type: BreakType? = null, minutes: Int? = null, name: String? = null, autoResume: Boolean = false) = run { engine.takeBreak(type, minutes, name, autoResume) }

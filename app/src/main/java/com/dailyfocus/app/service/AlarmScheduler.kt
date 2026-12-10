@@ -33,6 +33,7 @@ class AlarmScheduler(
         const val CODE_START_DAY = 1003
         const val CODE_END_DAY = 1004
         const val CODE_OVERTIME = 1005
+        const val CODE_WEEKLY = 1006
         private const val KEY_REMINDER_CODES = "reminder_codes"
         private const val KEY_IDLE_NEXT = "idle_next_at"
         private const val KEY_IDLE_FOR = "idle_for"
@@ -116,6 +117,7 @@ class AlarmScheduler(
         old.forEach { code -> code.toIntOrNull()?.let { cancel(it, AlarmReceiver.REMINDER) } }
         cancel(CODE_START_DAY, AlarmReceiver.START_DAY)
         cancel(CODE_END_DAY, AlarmReceiver.END_DAY)
+        cancel(CODE_WEEKLY, AlarmReceiver.WEEKLY)
         if (!cfg.notifications.master) { prefs.edit().putStringSet(KEY_REMINDER_CODES, emptySet()).apply(); return }
 
         val now = time.now()
@@ -146,6 +148,13 @@ class AlarmScheduler(
             val startDate = if (todaySession == null || todaySession.state == DayState.NOT_STARTED) today else today.plusDays(1)
             val at = TimeUtil.epochAt(startDate, cfg.schedule.dayStartMin, zone).let { if (it <= now) TimeUtil.epochAt(startDate.plusDays(1), cfg.schedule.dayStartMin, zone) else it }
             setAt(at, pending(CODE_START_DAY) { action = AlarmReceiver.START_DAY })
+        }
+        if (cfg.extras.weeklyReview && cfg.notifications.enabled(com.dailyfocus.app.data.settings.NotificationEvents.WEEKLY)) {
+            var d = today
+            while (d.dayOfWeek.value != cfg.extras.weeklyReviewDay.coerceIn(1, 7)) d = d.plusDays(1)
+            var at = TimeUtil.epochAt(d, cfg.extras.weeklyReviewMin, zone)
+            if (at <= now) at = TimeUtil.epochAt(d.plusWeeks(1), cfg.extras.weeklyReviewMin, zone)
+            setAt(at, pending(CODE_WEEKLY) { action = AlarmReceiver.WEEKLY })
         }
         val open = db.days().getOpen()
         if (cfg.notifications.endDayReminder && open != null) {

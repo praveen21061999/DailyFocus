@@ -513,3 +513,35 @@ data class DailySummary(
     val longestFocusMs: Long,
     val computedAt: Long,
 )
+
+// ---------------------------------------------------------------- habits (schema v2)
+
+@Serializable
+@Entity(tableName = "habits")
+data class Habit(
+    @PrimaryKey val id: String = newId(),
+    val name: String,
+    val icon: String = "routine",
+    val colorHex: String = "#4CC38A",
+    /** Check-ins needed per day (e.g. 8 glasses of water). */
+    val targetPerDay: Int = 1,
+    /** Days the habit is due; bit 0 = Monday … bit 6 = Sunday. */
+    val weekdayMask: Int = 0b1111111,
+    val archived: Boolean = false,
+    val sortOrder: Int = 0,
+    val createdAt: Long = 0,
+)
+
+@Serializable
+@Entity(
+    tableName = "habit_checks",
+    foreignKeys = [ForeignKey(entity = Habit::class, parentColumns = ["id"], childColumns = ["habitId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["habitId", "date"], unique = true)],
+)
+data class HabitCheck(
+    @PrimaryKey val id: String = newId(),
+    val habitId: String,
+    val date: String,
+    val times: Int,
+    val at: Long,
+)

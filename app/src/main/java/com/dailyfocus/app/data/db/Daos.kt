@@ -462,3 +462,42 @@ interface SummaryDao {
     @Query("SELECT * FROM daily_summaries")
     suspend fun getAll(): List<DailySummary>
 }
+
+@Dao
+interface HabitDao {
+    @Query("SELECT * FROM habits WHERE archived = 0 ORDER BY sortOrder, name")
+    fun observeActive(): Flow<List<Habit>>
+
+    @Query("SELECT * FROM habits")
+    suspend fun getAll(): List<Habit>
+
+    @Query("SELECT * FROM habits WHERE id = :id")
+    suspend fun get(id: String): Habit?
+
+    @Upsert
+    suspend fun upsert(h: Habit)
+
+    @Upsert
+    suspend fun upsertAll(h: List<Habit>)
+
+    @Query("SELECT * FROM habit_checks WHERE date BETWEEN :from AND :to")
+    fun observeChecks(from: String, to: String): Flow<List<HabitCheck>>
+
+    @Query("SELECT * FROM habit_checks WHERE habitId = :habitId ORDER BY date")
+    suspend fun checksFor(habitId: String): List<HabitCheck>
+
+    @Query("SELECT * FROM habit_checks WHERE habitId = :habitId AND date = :date LIMIT 1")
+    suspend fun check(habitId: String, date: String): HabitCheck?
+
+    @Query("SELECT * FROM habit_checks")
+    suspend fun getAllChecks(): List<HabitCheck>
+
+    @Upsert
+    suspend fun upsertCheck(c: HabitCheck)
+
+    @Upsert
+    suspend fun upsertChecks(c: List<HabitCheck>)
+
+    @Query("DELETE FROM habit_checks WHERE id = :id")
+    suspend fun deleteCheck(id: String)
+}

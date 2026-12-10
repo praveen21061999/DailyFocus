@@ -4,5 +4,5 @@
         <item name="android:windowBackground">@color/df_background_night</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
     </style>
-    <color name="df_background_night">#151C19</color>
+    <color name="df_background_night">#1F2035</color>
 </resources>

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Daily Focus</string>
+    <string name="app_name">Kairo</string>
+    <string name="widget_description">Current timer, today\'s progress and one-tap start, pause and complete.</string>
+    <string name="tile_label">Focus</string>
 </resources>

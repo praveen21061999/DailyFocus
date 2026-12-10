@@ -25,3 +25,12 @@
 * Streaks count from the first evaluated day; days without an End Day count as missed unless they are planned rest days.
 * Weekly/monthly reports aggregate by day-session date (a day crossing midnight counts toward the date it started).
 * Instrumented UI tests cover components only; full end-to-end UI flows are a manual checklist (`docs/TESTING.md`).
+
+## v4 features
+
+* **Distraction guard is a nudge, not a block.** Android does not let ordinary apps block other apps (that needs an Accessibility service, which Google Play restricts). With *Usage access* granted, Kairo checks the foreground app every 4 s *only while a focus interval runs* and posts a "back to focus" notification, at most once a minute per app.
+* **Do Not Disturb during focus** needs the user's *Do Not Disturb access*; the previous mode is restored afterwards.
+* **Focus sounds** are generated on the device (no audio files); they are ambient textures, not recordings.
+* **Calendar import is read-only** (READ_CALENDAR). All-day events are skipped. Events moved or deleted in the calendar update pending imported tasks the next time the day is opened.
+* **Wear OS companion is not included yet.** It needs a separate watch module and Google Play services (Data Layer API) and must be tested on a watch or emulator; it is planned as a separate step.
+* Database schema is now **version 2** (habits). The migration from version 1 is explicit; no data is dropped.

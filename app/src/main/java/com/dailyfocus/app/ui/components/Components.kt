@@ -108,7 +108,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String = "Confirm", dest
                 Text(confirm, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
     )
 }
 
@@ -222,8 +222,8 @@ fun TimePickerDialog(initialMinute: Int, use24h: Boolean, title: String = "Selec
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { TimePicker(state = state) },
-        confirmButton = { TextButton(onClick = { onPick(state.hour * 60 + state.minute); onDismiss() }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onPick(state.hour * 60 + state.minute); onDismiss() }) { Text("OK", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
     )
 }
 
@@ -235,7 +235,7 @@ fun TimeField(label: String, minute: Int?, use24h: Boolean, onPick: (Int?) -> Un
             Text(label, style = MaterialTheme.typography.labelSmall, color = DF.tokens.textSecondary)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(minute?.let { TimeUtil.formatMinuteOfDay(it, use24h) } ?: "Not set", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                if (allowClear && minute != null) TextButton(onClick = { onPick(null) }) { Text("Clear") }
+                if (allowClear && minute != null) TextButton(onClick = { onPick(null) }) { Text("Clear", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
     }
@@ -251,7 +251,7 @@ fun NumberField(label: String, value: Int, onChange: (Int) -> Unit, modifier: Mo
             text = s.filter { it.isDigit() }.take(5)
             text.toIntOrNull()?.let { if (it in min..max) onChange(it) }
         },
-        label = { Text(label) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         suffix = if (suffix.isNotEmpty()) ({ Text(suffix) }) else null,
         isError = text.toIntOrNull()?.let { it !in min..max } ?: true,
         singleLine = true,
@@ -264,9 +264,9 @@ fun NumberField(label: String, value: Int, onChange: (Int) -> Unit, modifier: Mo
 fun Stepper(label: String, value: Int, onChange: (Int) -> Unit, step: Int = 1, min: Int = 0, max: Int = 1000, suffix: String = "") {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        OutlinedIconButton(onClick = { onChange((value - step).coerceAtLeast(min)) }, modifier = Modifier.semantics { contentDescription = "Decrease $label" }) { Text("−") }
+        OutlinedIconButton(onClick = { onChange((value - step).coerceAtLeast(min)) }, modifier = Modifier.semantics { contentDescription = "Decrease $label" }) { Text("−", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Text("$value$suffix", Modifier.widthIn(min = 64.dp).padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        OutlinedIconButton(onClick = { onChange((value + step).coerceAtMost(max)) }, modifier = Modifier.semantics { contentDescription = "Increase $label" }) { Text("+") }
+        OutlinedIconButton(onClick = { onChange((value + step).coerceAtMost(max)) }, modifier = Modifier.semantics { contentDescription = "Increase $label" }) { Text("+", maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -326,7 +326,7 @@ fun ColorField(label: String, value: String, onChange: (String) -> Unit, contras
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
-                        value = text, onValueChange = { text = it.take(9) }, label = { Text("HEX") }, singleLine = true,
+                        value = text, onValueChange = { text = it.take(9) }, label = { Text("HEX", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
                         isError = !ColorUtils.isValidHex(text), supportingText = { if (!ColorUtils.isValidHex(text)) Text("Use #RRGGBB") },
                         leadingIcon = { Box(Modifier.size(20.dp).clip(CircleShape).background(hex(text, Color.Transparent))) },
                     )
@@ -338,7 +338,7 @@ fun ColorField(label: String, value: String, onChange: (String) -> Unit, contras
                     onChange(n); isOpen = false
                 }) { Text("Apply") }
             },
-            dismissButton = { TextButton(onClick = { isOpen = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { isOpen = false }) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         )
     }
 }

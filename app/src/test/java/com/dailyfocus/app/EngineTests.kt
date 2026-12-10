@@ -421,6 +421,27 @@ class BackupTest : EngineTestBase() {
         assertNotNull(rep.safetyBackup)
     }
 
+    @Test fun selectiveDeleteAndImportTouchOnlyChosenParts() = runBlocking {
+        engine.startDay()
+        val a = addTask("Keep me")
+        val tpl = DailyTemplate(name = "Work day")
+        repo.saveTemplate(tpl, listOf(TemplateTask(templateId = tpl.id, name = "Study", classificationId = SystemClassIds.PRODUCTIVE)))
+        db.habits().upsert(Habit(name = "Read"))
+        val m = manager()
+        val backup = (m.parse(m.exportJson()) as ParseResult.Ok).file
+
+        m.deleteData(setOf(com.dailyfocus.app.backup.BackupSection.TEMPLATES, com.dailyfocus.app.backup.BackupSection.HABITS))
+        assertTrue(db.templates().getActive().isEmpty())
+        assertTrue(db.habits().getAll().isEmpty())
+        assertNotNull(db.tasks().get(a.id))
+
+        val rep = m.restore(backup, RestoreMode.REPLACE, setOf(com.dailyfocus.app.backup.BackupSection.TEMPLATES))
+        assertEquals(1, db.templates().getActive().size)
+        assertTrue(db.habits().getAll().isEmpty()) // not selected → not imported
+        assertNotNull(db.tasks().get(a.id))        // not selected → not replaced
+        assertEquals(0, rep.failed)
+    }
+
     @Test fun corruptedOrFutureBackupsAreRejected() = runBlocking {
         val m = manager()
         assertTrue(m.parse("{ broken") is ParseResult.Invalid)

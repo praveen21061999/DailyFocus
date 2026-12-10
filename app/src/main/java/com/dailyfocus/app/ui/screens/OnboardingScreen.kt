@@ -1,6 +1,7 @@
 package com.dailyfocus.app.ui.screens
 
 import android.Manifest
+import androidx.compose.ui.text.style.TextOverflow
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,7 +22,7 @@ import com.dailyfocus.app.ui.theme.DF
 fun OnboardingScreen(vm: MainViewModel) {
     var step by remember { mutableIntStateOf(0) }
     var username by remember { mutableStateOf("") }
-    var appName by remember { mutableStateOf("Daily Focus") }
+    var appName by remember { mutableStateOf("Kairo") }
     var theme by remember { mutableStateOf(ThemeMode.SYSTEM) }
     var start by remember { mutableIntStateOf(7 * 60) }
     var end by remember { mutableIntStateOf(22 * 60) }
@@ -38,7 +39,7 @@ fun OnboardingScreen(vm: MainViewModel) {
             when (step) {
                 0 -> {
                     OutlinedTextField(username, { username = it.take(40) }, label = { Text("Your name (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(appName, { appName = it.take(40) }, label = { Text("App display name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(appName, { appName = it.take(40) }, label = { Text("App display name", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text("Theme", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeMode.entries.forEach { m -> FilterChip(theme == m, { theme = m }, label = { Text(m.name.lowercase().replaceFirstChar(Char::uppercase)) }) }
@@ -59,14 +60,14 @@ fun OnboardingScreen(vm: MainViewModel) {
                 else -> {
                     Text("Notifications", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Daily Focus uses notifications to show your running timer, tell you when a focus session or break ends, remind you of upcoming tasks and point out untracked idle time. You can fine-tune or turn off every type later in Settings.",
+                        "Kairo uses notifications to show your running timer, tell you when a focus session or break ends, remind you of upcoming tasks and point out untracked idle time. You can fine-tune or turn off every type later in Settings.",
                     )
                 }
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (step > 0) OutlinedButton(onClick = { step-- }) { Text("Back") }
-                TextButton(onClick = { finish(vm, username, appName, theme, start, end, use24, focus, working, rest) }) { Text("Skip") }
+                if (step > 0) OutlinedButton(onClick = { step-- }) { Text("Back", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                TextButton(onClick = { finish(vm, username, appName, theme, start, end, use24, focus, working, rest) }) { Text("Skip", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Spacer(Modifier.weight(1f))
                 Button(onClick = {
                     if (step < 2) step++
@@ -82,7 +83,7 @@ private fun finish(vm: MainViewModel, username: String, appName: String, theme: 
     vm.updateSettings {
         it.copy(
             onboardingDone = true,
-            profile = it.profile.copy(username = username.trim(), appName = appName.trim().ifBlank { "Daily Focus" }),
+            profile = it.profile.copy(username = username.trim(), appName = appName.trim().ifBlank { "Kairo" }),
             appearance = it.appearance.copy(themeMode = theme),
             schedule = it.schedule.copy(dayStartMin = start, dayEndMin = end, use24h = use24, workingDaysMask = working, restDaysMask = rest),
             timer = it.timer.copy(focusMin = focus),

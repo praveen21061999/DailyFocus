@@ -40,7 +40,7 @@ data class DailyScheduleExport(val date: String, val taskIds: List<String>)
 @Serializable
 data class BackupFile(
     val schemaVersion: String = BACKUP_SCHEMA_VERSION,
-    val applicationName: String = "Daily Focus",
+    val applicationName: String = "Kairo",
     val exportedAt: String = "",
     val exportType: String = "full",
     val userProfile: UserProfile? = null,
@@ -71,16 +71,61 @@ data class BackupFile(
     val notificationPreferences: NotificationPrefs? = null,
     val notificationHistory: List<NotificationRecord> = emptyList(),
     val dailySummaries: List<DailySummary> = emptyList(),
+    val habits: List<Habit> = emptyList(),
+    val habitChecks: List<HabitCheck> = emptyList(),
 )
 
-enum class BackupSection(val label: String) {
-    SETTINGS("Settings & appearance"),
-    TASKS("Tasks & recurring rules"),
-    TEMPLATES("Day & gym templates, classifications"),
-    HISTORY("Time records & history"),
-    STREAKS("Streaks"),
-    NOTIFICATIONS("Notification history"),
+enum class BackupSection(val label: String, val detail: String) {
+    SETTINGS("Settings & appearance", "Profile, theme, timer, notifications, sounds, calendar and other preferences"),
+    TASKS("Tasks & recurring rules", "All tasks, checklists, status history and repeat rules"),
+    TEMPLATES("Templates", "Day templates and gym routines with their exercises"),
+    HISTORY("Time records & history", "Day sessions, focus/break/idle records, Pomodoros, workouts, summaries"),
+    HABITS("Habits", "Habits and their daily check-ins"),
+    STREAKS("Streaks", "Streak history (achievements are recalculated from your data)"),
+    NOTIFICATIONS("Notification history", "Past notifications and notification actions"),
 }
+
+/** Keeps only the parts of a backup that belong to [sections]. Task types (classifications) are always kept. */
+fun BackupFile.only(sections: Set<BackupSection>): BackupFile {
+    val has = { x: BackupSection -> x in sections }
+    return copy(
+        userProfile = userProfile.takeIf { has(BackupSection.SETTINGS) }, settings = settings.takeIf { has(BackupSection.SETTINGS) },
+        featureFlags = featureFlags.takeIf { has(BackupSection.SETTINGS) }, appearance = appearance.takeIf { has(BackupSection.SETTINGS) },
+        notificationPreferences = notificationPreferences.takeIf { has(BackupSection.SETTINGS) },
+        tasks = if (has(BackupSection.TASKS)) tasks else emptyList(),
+        taskChecklists = if (has(BackupSection.TASKS)) taskChecklists else emptyList(),
+        taskStatusHistory = if (has(BackupSection.TASKS)) taskStatusHistory else emptyList(),
+        recurringRules = if (has(BackupSection.TASKS)) recurringRules else emptyList(),
+        dailyTemplates = if (has(BackupSection.TEMPLATES)) dailyTemplates else emptyList(),
+        gymTemplates = if (has(BackupSection.TEMPLATES)) gymTemplates else emptyList(),
+        gymExercises = if (has(BackupSection.TEMPLATES)) gymExercises else emptyList(),
+        daySessions = if (has(BackupSection.HISTORY)) daySessions else emptyList(),
+        taskExecutionHistory = if (has(BackupSection.HISTORY)) taskExecutionHistory else emptyList(),
+        pomodoroSessions = if (has(BackupSection.HISTORY)) pomodoroSessions else emptyList(),
+        timeIntervals = if (has(BackupSection.HISTORY)) timeIntervals else emptyList(),
+        breakSessions = if (has(BackupSection.HISTORY)) breakSessions else emptyList(),
+        timeCorrections = if (has(BackupSection.HISTORY)) timeCorrections else emptyList(),
+        workoutSessions = if (has(BackupSection.HISTORY)) workoutSessions else emptyList(),
+        exerciseHistory = if (has(BackupSection.HISTORY)) exerciseHistory else emptyList(),
+        dailySummaries = if (has(BackupSection.HISTORY)) dailySummaries else emptyList(),
+        habits = if (has(BackupSection.HABITS)) habits else emptyList(),
+        habitChecks = if (has(BackupSection.HABITS)) habitChecks else emptyList(),
+        streakHistory = if (has(BackupSection.STREAKS)) streakHistory else emptyList(),
+        streaks = if (has(BackupSection.STREAKS)) streaks else emptyList(),
+        notificationHistory = if (has(BackupSection.NOTIFICATIONS)) notificationHistory else emptyList(),
+    )
+}
+
+/** Which sections a backup actually contains data for, with record counts. */
+fun BackupFile.contents(): Map<BackupSection, Int> = linkedMapOf(
+    BackupSection.SETTINGS to (if (settings != null || appearance != null || featureFlags != null || userProfile != null) 1 else 0),
+    BackupSection.TASKS to tasks.size + recurringRules.size,
+    BackupSection.TEMPLATES to dailyTemplates.size + gymTemplates.size,
+    BackupSection.HISTORY to daySessions.size + timeIntervals.size,
+    BackupSection.HABITS to habits.size + habitChecks.size,
+    BackupSection.STREAKS to streakHistory.size,
+    BackupSection.NOTIFICATIONS to notificationHistory.size,
+).filterValues { it > 0 }
 
 enum class RestoreMode { MERGE, REPLACE }
 
@@ -156,6 +201,8 @@ class BackupManager(
             streakHistory = if (has(BackupSection.STREAKS)) db.streaks().getAllHistory() else emptyList(),
             notificationHistory = if (has(BackupSection.NOTIFICATIONS)) db.notificationRecords().getAll() else emptyList(),
             dailySummaries = if (has(BackupSection.HISTORY)) db.summaries().getAll() else emptyList(),
+            habits = if (has(BackupSection.HABITS)) db.habits().getAll() else emptyList(),
+            habitChecks = if (has(BackupSection.HABITS)) db.habits().getAllChecks() else emptyList(),
         )
     }
 
@@ -213,7 +260,7 @@ class BackupManager(
 
     fun parse(text: String): ParseResult {
         val tree = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrElse { return ParseResult.Invalid("The file is not valid JSON.") }
-        val version = tree["schemaVersion"]?.jsonPrimitive?.content ?: return ParseResult.Invalid("This is not a Daily Focus backup (schemaVersion missing).")
+        val version = tree["schemaVersion"]?.jsonPrimitive?.content ?: return ParseResult.Invalid("This is not a Kairo backup (schemaVersion missing).")
         val major = version.substringBefore('.').toIntOrNull() ?: return ParseResult.Invalid("Unknown backup version \"$version\".")
         if (major > 1) return ParseResult.Invalid("This backup was made by a newer app version ($version). Update the app to restore it.")
         if (major < 1) return ParseResult.Invalid("Backup version $version is not supported.")
@@ -239,14 +286,23 @@ class BackupManager(
      * one transaction: on any unexpected error nothing is changed. Active timers are never restored
      * blindly and open days from the backup are closed at their export time.
      */
-    suspend fun restore(file: BackupFile, mode: RestoreMode, includeSettings: Boolean): ImportReport {
+    suspend fun restore(file: BackupFile, mode: RestoreMode, includeSettings: Boolean): ImportReport =
+        restore(file, mode, if (includeSettings) BackupSection.entries.toSet() else BackupSection.entries.toSet() - BackupSection.SETTINGS)
+
+    /**
+     * Restores the chosen [sections] of a backup. In REPLACE mode only those sections are wiped first,
+     * so e.g. importing just templates never touches your tasks or history.
+     */
+    suspend fun restore(fullFile: BackupFile, mode: RestoreMode, sections: Set<BackupSection>): ImportReport {
+        val file = fullFile.only(sections)
+        val includeSettings = BackupSection.SETTINGS in sections
         val safety = runCatching { writeLocal(prefix = "safety_") }.getOrNull()
         pruneSafety()
         val counts = linkedMapOf<String, SectionCount>()
         val exportedAt = runCatching { Instant.parse(file.exportedAt).toEpochMilli() }.getOrDefault(time.now())
 
         db.withTransaction {
-            if (mode == RestoreMode.REPLACE) wipeTables()
+            if (mode == RestoreMode.REPLACE) wipeSections(sections - BackupSection.SETTINGS, time.now())
             suspend fun <T> section(name: String, items: List<T>, id: (T) -> String, existing: suspend (String) -> T?, newer: ((T, T) -> Boolean)?, write: suspend (T) -> Unit) {
                 val c = counts.getOrPut(name) { SectionCount() }
                 for (item in items) {
@@ -307,9 +363,12 @@ class BackupManager(
             section("exerciseHistory", file.exerciseHistory, { it.id }, { existingEx[it] }, null) { db.workouts().upsertExecution(it) }
             val existingStreakHist = db.streaks().getAllHistory().associateBy { it.streakKey to it.date }
             section("streakHistory", file.streakHistory, { "${it.streakKey}|${it.date}" }, { k -> existingStreakHist[k.substringBefore('|') to k.substringAfter('|')] }, null) { db.streaks().putHistory(it) }
+            section("habits", file.habits, { it.id }, { db.habits().get(it) }, null) { db.habits().upsert(it) }
+            val existingChecks = db.habits().getAllChecks().associateBy { it.habitId to it.date }
+            section("habitChecks", file.habitChecks, { "${it.habitId}|${it.date}" }, { k -> existingChecks[k.substringBefore('|') to k.substringAfter('|')] }, null) { db.habits().upsertCheck(it) }
             val existingNotif = db.notificationRecords().getAll().associateBy { it.id }
             section("notificationHistory", file.notificationHistory, { it.id }, { existingNotif[it] }, null) { db.notificationRecords().upsertAll(listOf(it)) }
-            if (mode == RestoreMode.REPLACE) db.activeTimer().upsert(ActiveTimerState(version = time.now()))
+            if (mode == RestoreMode.REPLACE && (BackupSection.HISTORY in sections || BackupSection.TASKS in sections)) db.activeTimer().upsert(ActiveTimerState(version = time.now()))
         }
 
         var settingsRestored = false
@@ -336,10 +395,52 @@ class BackupManager(
         return ImportReport(counts, safety?.name, settingsRestored)
     }
 
+    /** Deletes the tables behind [sections] (task types are never deleted here). Call inside a transaction. */
+    private fun wipeSections(sections: Set<BackupSection>, now: Long) {
+        val w = db.openHelper.writableDatabase
+        fun del(vararg tables: String) = tables.forEach { w.execSQL("DELETE FROM `$it`") }
+        if (BackupSection.HISTORY in sections) {
+            del("exercise_executions", "workout_sessions", "pomodoro_sessions", "time_corrections", "break_sessions", "time_intervals", "task_executions", "daily_summaries", "day_sessions")
+            w.execSQL("UPDATE `tasks` SET `focusMs` = 0, `actualStartAt` = NULL, `actualEndAt` = NULL")
+        }
+        if (BackupSection.TASKS in sections) {
+            w.execSQL("UPDATE `time_intervals` SET `endAt` = $now WHERE `endAt` IS NULL")
+            del("task_checklist", "task_status_history", "pomodoro_sessions", "task_executions", "tasks", "recurrence_rules")
+        }
+        if (BackupSection.TEMPLATES in sections) del("template_tasks", "daily_templates", "workout_exercises", "workout_templates")
+        if (BackupSection.HABITS in sections) del("habit_checks", "habits")
+        if (BackupSection.STREAKS in sections) del("streak_history", "streaks")
+        if (BackupSection.NOTIFICATIONS in sections) del("notification_records")
+        if (BackupSection.HISTORY in sections || BackupSection.TASKS in sections) {
+            db.openHelper.writableDatabase.execSQL("DELETE FROM `active_timer`")
+        }
+    }
+
+    /**
+     * Deletes the chosen kinds of data after writing a safety backup. A running timer is stopped
+     * if its task or history is deleted. Returns the safety backup file.
+     */
+    suspend fun deleteData(sections: Set<BackupSection>): File? {
+        if (sections.isEmpty()) return null
+        if (sections.size == BackupSection.entries.size) return factoryReset()
+        val safety = runCatching { writeLocal(prefix = "safety_") }.getOrNull()
+        pruneSafety()
+        val now = time.now()
+        db.withTransaction {
+            wipeSections(sections - BackupSection.SETTINGS, now)
+            if (db.activeTimer().get() == null) db.activeTimer().upsert(ActiveTimerState(version = now))
+        }
+        if (BackupSection.SETTINGS in sections) resetSettings()
+        engine.recomputeDerived()
+        engine.reconcile()
+        alarms.sync()
+        return safety
+    }
+
     private fun wipeTables() {
         val w = db.openHelper.writableDatabase
         listOf(
-            "exercise_executions", "workout_sessions", "workout_exercises", "workout_templates", "pomodoro_sessions",
+            "habit_checks", "habits", "exercise_executions", "workout_sessions", "workout_exercises", "workout_templates", "pomodoro_sessions",
             "time_corrections", "break_sessions", "time_intervals", "task_executions", "task_status_history", "task_checklist",
             "tasks", "template_tasks", "daily_templates", "recurrence_rules", "day_sessions", "streak_history", "streaks",
             "notification_records", "daily_summaries", "active_timer", "classifications",

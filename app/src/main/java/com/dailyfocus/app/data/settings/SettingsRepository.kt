@@ -59,6 +59,7 @@ class SettingsRepository(context: Context) : SettingsStore {
                 DashboardWidgets.default.filter { d -> s.dashboard.widgets.none { it.id == d.id } })
                 .distinctBy { it.id }
             return s.copy(
+                profile = if (s.profile.appName == "Daily Focus") s.profile.copy(appName = "Kairo") else s.profile,
                 features = s.features.normalized(),
                 timer = t.copy(
                     focusMin = t.focusMin.coerceIn(1, 240),

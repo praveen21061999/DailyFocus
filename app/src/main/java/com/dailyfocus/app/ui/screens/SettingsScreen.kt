@@ -1,6 +1,7 @@
 package com.dailyfocus.app.ui.screens
 
 import android.content.ActivityNotFoundException
+import androidx.compose.ui.text.style.TextOverflow
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -64,45 +65,73 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
     var confirmResetAppearance by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(DF.tokens.spacing)) {
-        Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        ScreenHeader("Settings", nav)
 
-        ExpandableSection("Personalization", initiallyOpen = true) {
-            TextSetting("App display name", s.profile.appName) { v -> u { it.copy(profile = it.profile.copy(appName = v.ifBlank { "Daily Focus" })) } }
+        ExpandableSection("Theme", initiallyOpen = true) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(ThemeMode.LIGHT to "☀ Light", ThemeMode.DARK to "🌙 Dark", ThemeMode.SYSTEM to "Auto").forEach { (m, l) ->
+                    FilterChip(s.appearance.themeMode == m, { u { it.copy(appearance = it.appearance.copy(themeMode = m)) } }, label = { Text(l, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                }
+            }
+            Text("Auto follows your phone's dark mode. More styling under Appearance.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
+        }
+
+        ExpandableSection("Data: import, export & delete") {
+            Text("Everything (tasks, templates, history, habits, streaks, settings) can be exported to and imported from one JSON file.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { nav.navigate("backup") }, modifier = Modifier.weight(1f)) { Text("Export / Import", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                OutlinedButton(
+                    onClick = { nav.navigate("backup") }, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Delete data", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            }
+        }
+
+        ExpandableSection("Personalization") {
+            TextSetting("App display name", s.profile.appName) { v -> u { it.copy(profile = it.profile.copy(appName = v.ifBlank { "Kairo" })) } }
             TextSetting("Your name", s.profile.username) { v -> u { it.copy(profile = it.profile.copy(username = v)) } }
             TextSetting("Custom greeting (optional)", s.profile.greeting) { v -> u { it.copy(profile = it.profile.copy(greeting = v)) } }
             Text("Launcher icon", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(s.profile.launcherIcon == 0, { u { it.copy(profile = it.profile.copy(launcherIcon = 0)) } }, label = { Text("Green") })
-                FilterChip(s.profile.launcherIcon == 1, { u { it.copy(profile = it.profile.copy(launcherIcon = 1)) } }, label = { Text("Blue") })
+                FilterChip(s.profile.launcherIcon == 0, { u { it.copy(profile = it.profile.copy(launcherIcon = 0)) } }, label = { Text("Blue", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                FilterChip(s.profile.launcherIcon == 1, { u { it.copy(profile = it.profile.copy(launcherIcon = 1)) } }, label = { Text("Midnight", maxLines = 1, overflow = TextOverflow.Ellipsis) })
             }
-            Text("The in-app name can be anything. The name under the launcher icon stays \"Daily Focus\": Android doesn't let apps rename themselves. Some launchers take a moment to show the new icon.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
+            Text("The in-app name can be anything. The name under the launcher icon stays \"Kairo\": Android doesn't let apps rename themselves. Some launchers take a moment to show the new icon.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(s.profile.headerStyle == "standard", { u { it.copy(profile = it.profile.copy(headerStyle = "standard")) } }, label = { Text("Standard header") })
-                FilterChip(s.profile.headerStyle == "compact", { u { it.copy(profile = it.profile.copy(headerStyle = "compact")) } }, label = { Text("Compact header") })
+                FilterChip(s.profile.headerStyle == "standard", { u { it.copy(profile = it.profile.copy(headerStyle = "standard")) } }, label = { Text("Standard header", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                FilterChip(s.profile.headerStyle == "compact", { u { it.copy(profile = it.profile.copy(headerStyle = "compact")) } }, label = { Text("Compact header", maxLines = 1, overflow = TextOverflow.Ellipsis) })
             }
         }
 
         ExpandableSection("Appearance") {
             val a = s.appearance
+            Text("Style", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("focus" to "Focus blue", "calm" to "Calm green", "custom" to "Custom").forEach { (k, l) ->
+                    FilterChip(a.preset == k, { u { it.copy(appearance = it.appearance.copy(preset = k)) } }, label = { Text(l, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                }
+            }
+            Text("Theme", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { m -> FilterChip(a.themeMode == m, { u { it.copy(appearance = it.appearance.copy(themeMode = m)) } }, label = { Text(m.name.lowercase().replaceFirstChar(Char::uppercase)) }) }
             }
             fun ap(f: (Appearance) -> Appearance) = u { it.copy(appearance = f(it.appearance)) }
-            ColorField("Primary", a.primary, { v -> ap { it.copy(primary = v) } }, contrastAgainst = a.cardBackground)
-            ColorField("Secondary", a.secondary, { v -> ap { it.copy(secondary = v) } })
-            ColorField("Background", a.background, { v -> ap { it.copy(background = v) } })
-            ColorField("Card background", a.cardBackground, { v -> ap { it.copy(cardBackground = v) } })
-            ColorField("Primary text", a.textPrimary, { v -> ap { it.copy(textPrimary = v) } }, contrastAgainst = a.cardBackground)
-            ColorField("Secondary text", a.textSecondary, { v -> ap { it.copy(textSecondary = v) } }, contrastAgainst = a.cardBackground)
-            ColorField("Border", a.border, { v -> ap { it.copy(border = v) } })
-            ColorField("Success", a.success, { v -> ap { it.copy(success = v) } })
-            ColorField("Warning", a.warning, { v -> ap { it.copy(warning = v) } })
-            ColorField("Error", a.error, { v -> ap { it.copy(error = v) } })
-            Text("Custom colors apply to the light theme; the dark theme derives from your primary and secondary colors.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
-            NavRow("Classification colors") { nav.navigate("classifications") }
+            ColorField("Primary", a.primary, { v -> ap { it.copy(preset = "custom", primary = v) } }, contrastAgainst = a.cardBackground)
+            ColorField("Secondary", a.secondary, { v -> ap { it.copy(preset = "custom", secondary = v) } })
+            ColorField("Background", a.background, { v -> ap { it.copy(preset = "custom", background = v) } })
+            ColorField("Card background", a.cardBackground, { v -> ap { it.copy(preset = "custom", cardBackground = v) } })
+            ColorField("Primary text", a.textPrimary, { v -> ap { it.copy(preset = "custom", textPrimary = v) } }, contrastAgainst = a.cardBackground)
+            ColorField("Secondary text", a.textSecondary, { v -> ap { it.copy(preset = "custom", textSecondary = v) } }, contrastAgainst = a.cardBackground)
+            ColorField("Border", a.border, { v -> ap { it.copy(preset = "custom", border = v) } })
+            ColorField("Success", a.success, { v -> ap { it.copy(preset = "custom", success = v) } })
+            ColorField("Warning", a.warning, { v -> ap { it.copy(preset = "custom", warning = v) } })
+            ColorField("Error", a.error, { v -> ap { it.copy(preset = "custom", error = v) } })
+            Text("Changing a color switches the style to Custom. Custom colors apply to the light theme; the dark theme derives from your primary and secondary colors.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
+            NavRow("Task type colors") { nav.navigate("classifications") }
             Text("Font", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("default" to "Default", "serif" to "Serif", "mono" to "Mono", "rounded" to "Sans").forEach { (k, l) -> FilterChip(a.font == k, { ap { it.copy(font = k) } }, label = { Text(l) }) }
+                listOf("default" to "Default", "serif" to "Serif", "mono" to "Mono", "rounded" to "Sans").forEach { (k, l) -> FilterChip(a.font == k, { ap { it.copy(font = k) } }, label = { Text(l, maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
             }
             Text("Font size ${(a.fontScale * 100).toInt()}%")
             Slider(a.fontScale, { v -> ap { it.copy(fontScale = (v * 20).toInt() / 20f) } }, valueRange = 0.85f..1.4f)
@@ -117,8 +146,8 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
                 StatCard("Productive", "2h 15m", Modifier.weight(1f), DF.tokens.productive)
                 StatCard("Idle", "25m", Modifier.weight(1f), DF.tokens.idle)
             }
-            Button(onClick = {}) { Text("Primary button") }
-            TextButton(onClick = { confirmResetAppearance = true }) { Text("Reset appearance") }
+            Button(onClick = {}) { Text("Primary button", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            TextButton(onClick = { confirmResetAppearance = true }) { Text("Reset appearance", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
 
         ExpandableSection("Schedule") {
@@ -141,13 +170,13 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
             Text("Unfinished tasks at End Day", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(CarryForwardMode.ASK to "Ask", CarryForwardMode.CARRY_FORWARD to "Carry", CarryForwardMode.MARK_MISSED to "Missed", CarryForwardMode.SKIP to "Skip").forEach { (m, l) ->
-                    FilterChip(sc.carryForward == m, { sch { it.copy(carryForward = m) } }, label = { Text(l) })
+                    FilterChip(sc.carryForward == m, { sch { it.copy(carryForward = m) } }, label = { Text(l, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
             }
             Text("When two templates match a day", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(sc.templateConflict == TemplateConflictPolicy.ASK, { sch { it.copy(templateConflict = TemplateConflictPolicy.ASK) } }, label = { Text("Ask me") })
-                FilterChip(sc.templateConflict == TemplateConflictPolicy.HIGHEST_PRIORITY, { sch { it.copy(templateConflict = TemplateConflictPolicy.HIGHEST_PRIORITY) } }, label = { Text("Use highest priority") })
+                FilterChip(sc.templateConflict == TemplateConflictPolicy.ASK, { sch { it.copy(templateConflict = TemplateConflictPolicy.ASK) } }, label = { Text("Ask me", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                FilterChip(sc.templateConflict == TemplateConflictPolicy.HIGHEST_PRIORITY, { sch { it.copy(templateConflict = TemplateConflictPolicy.HIGHEST_PRIORITY) } }, label = { Text("Use highest priority", maxLines = 1, overflow = TextOverflow.Ellipsis) })
             }
             if (s.features.dayTemplates) NavRow("Day-wise templates") { nav.navigate("templates") }
         }
@@ -192,7 +221,7 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
                     Switch(w.enabled, { v -> db { it.copy(widgets = it.widgets.map { x -> if (x.id == w.id) x.copy(enabled = v) else x }) } })
                 }
             }
-            TextButton(onClick = { db { DashboardSettings() } }) { Text("Restore default layout") }
+            TextButton(onClick = { db { DashboardSettings() } }) { Text("Restore default layout", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             NavRow("Daily, weekly and monthly reports") { nav.navigate("reports") }
         }
 
@@ -242,7 +271,7 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
             Stepper("Repeat reminders every", n.repeatMin, { v -> nt { it.copy(repeatMin = v) } }, step = 5, min = 0, max = 120, suffix = " min")
             Text("Idle alert after", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(5, 10, 15, 30, 60).forEach { m -> FilterChip(n.idleThresholdMin == m, { nt { it.copy(idleThresholdMin = m) } }, label = { Text("$m") }) }
+                listOf(5, 10, 15, 30, 60).forEach { m -> FilterChip(n.idleThresholdMin == m, { nt { it.copy(idleThresholdMin = m) } }, label = { Text("$m", maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
             }
             Stepper("Custom idle threshold", n.idleThresholdMin, { v -> nt { it.copy(idleThresholdMin = v) } }, step = 1, min = 1, max = 600, suffix = " min")
             SwitchRow("Quiet hours", n.quietHours, { v -> nt { it.copy(quietHours = v) } }, "Silences reminders; timer alerts post silently")
@@ -251,8 +280,8 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
                 TimeField("To", n.quietEndMin, s.schedule.use24h, { v -> v?.let { m -> nt { it.copy(quietEndMin = m) } } }, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.testNotification() }) { Text("Test notification") }
-                OutlinedButton(onClick = { nav.navigate("notifications") }) { Text("History") }
+                OutlinedButton(onClick = { vm.testNotification() }) { Text("Test notification", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                OutlinedButton(onClick = { nav.navigate("notifications") }) { Text("History", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             NavRow("Android notification settings (per-event sounds)") {
                 val i = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
@@ -285,11 +314,32 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
             SwitchRow("Notification action buttons", f.notificationActions, { v -> ft { it.copy(notificationActions = v) } })
             SwitchRow("Automatic JSON backup", f.autoBackup, { v -> ft { it.copy(autoBackup = v) } })
             SwitchRow("Daily history", f.dailyHistory, { v -> ft { it.copy(dailyHistory = v) } })
+            SwitchRow("Habits", f.habits, { v -> ft { it.copy(habits = v) } })
+            SwitchRow("Achievements", f.achievements, { v -> ft { it.copy(achievements = v) } })
+        }
+
+        ExpandableSection("Focus sounds & distraction guard") { FocusExtrasSettings(vm, s.extras) }
+
+        ExpandableSection("Calendar") { CalendarSettings(vm, s.extras) }
+
+        ExpandableSection("Weekly review & insights") { WeeklyReviewSettings(vm, s.extras, s.schedule.use24h) }
+
+        ExpandableSection("Widget, tile & shortcuts") {
+            Text("• Home-screen widget: long-press your home screen → Widgets → Kairo. It shows the running timer, today's progress and start/pause/complete buttons.", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            Text("• Quick Settings tile: pull down the notification shade twice → edit (✎) → drag \"Focus\" into your tiles. Tap it to start the next task or pause/resume.", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            Text("• App shortcuts: long-press the Kairo icon for Start focus, Add task, Habits and Weekly review.", style = MaterialTheme.typography.bodyMedium)
+        }
+
+        ExpandableSection("Help") {
+            NavRow("Show tutorial") { nav.navigate("tutorial") }
+            Text("A quick walkthrough of Start Day, adding tasks, Focus, templates and statistics.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
         }
 
         ExpandableSection("Data & tools") {
             NavRow("Backup & restore") { nav.navigate("backup") }
-            NavRow("Activity classifications") { nav.navigate("classifications") }
+            NavRow("Task types") { nav.navigate("classifications") }
             if (s.features.breakManagement) NavRow("Break management") { nav.navigate("breaks") }
             NavRow("Time utilization reports") { nav.navigate("reports") }
             NavRow("Task history") { nav.navigate("history") }
@@ -307,7 +357,7 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
 fun TextSetting(label: String, value: String, onCommit: (String) -> Unit) {
     var text by remember(value) { mutableStateOf(value) }
     OutlinedTextField(
-        value = text, onValueChange = { text = it.take(40); onCommit(text) }, label = { Text(label) }, singleLine = true,
+        value = text, onValueChange = { text = it.take(40); onCommit(text) }, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
     )
 }

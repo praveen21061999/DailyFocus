@@ -3,6 +3,7 @@ package com.dailyfocus.app.data.db
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -11,7 +12,7 @@ import androidx.room.migration.Migration
         TaskExecution::class, ActiveTimerState::class, PomodoroSession::class, TimeInterval::class,
         BreakSession::class, TimeCorrection::class, WorkoutTemplate::class, WorkoutExercise::class,
         WorkoutSession::class, ExerciseExecution::class, StreakEntity::class, StreakHistory::class,
-        NotificationRecord::class, DailySummary::class,
+        NotificationRecord::class, DailySummary::class, Habit::class, HabitCheck::class,
     ],
     version = AppDatabase.VERSION,
     exportSchema = true,
@@ -34,9 +35,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun streaks(): StreakDao
     abstract fun notificationRecords(): NotificationRecordDao
     abstract fun summaries(): SummaryDao
+    abstract fun habits(): HabitDao
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val NAME = "daily_focus.db"
 
         /**
@@ -44,7 +46,23 @@ abstract class AppDatabase : RoomDatabase() {
          * (exported schemas live in app/schemas). Destructive fallback is NOT enabled:
          * user data must never be dropped silently.
          */
-        val MIGRATIONS: Array<Migration> = emptyArray()
+        /** v1 → v2: habits and habit check-ins. SQL mirrors Room's generated schema exactly. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `habits` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `icon` TEXT NOT NULL, `colorHex` TEXT NOT NULL, " +
+                        "`targetPerDay` INTEGER NOT NULL, `weekdayMask` INTEGER NOT NULL, `archived` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `habit_checks` (`id` TEXT NOT NULL, `habitId` TEXT NOT NULL, `date` TEXT NOT NULL, `times` INTEGER NOT NULL, " +
+                        "`at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`habitId`) REFERENCES `habits`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_habit_checks_habitId_date` ON `habit_checks` (`habitId`, `date`)")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
     }
 }
 

@@ -28,7 +28,20 @@ class MainActivity : ComponentActivity() {
         pendingRoute.value = intent?.getStringExtra(EXTRA_ROUTE)
         setContent {
             val settings by vm.settings.collectAsState()
-            DailyFocusTheme(settings?.appearance ?: Appearance()) {
+            val appearance = settings?.appearance ?: Appearance()
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val dark = when (appearance.themeMode) {
+                com.dailyfocus.app.data.settings.ThemeMode.DARK -> true
+                com.dailyfocus.app.data.settings.ThemeMode.LIGHT -> false
+                else -> systemDark
+            }
+            // Status/navigation bar icons follow the app's theme, not only the system's.
+            androidx.compose.runtime.LaunchedEffect(dark) {
+                val style = if (dark) androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                else androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            DailyFocusTheme(appearance) {
                 AppRoot(vm, pendingRoute)
             }
         }

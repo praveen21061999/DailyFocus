@@ -39,7 +39,13 @@ object AppModule {
     @Provides @Singleton fun scope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Provides @Singleton fun notifier(@ApplicationContext c: Context, db: AppDatabase, t: TimeSource) = Notifier(c, db, t)
     @Provides @Singleton fun alarms(@ApplicationContext c: Context, db: AppDatabase, s: SettingsStore, t: TimeSource) = AlarmScheduler(c, db, s, t)
-    @Provides @Singleton fun effects(@ApplicationContext c: Context, a: AlarmScheduler, n: Notifier): EngineEffects = AndroidEffects(c, a, n)
+    @Provides @Singleton fun sound(scope: CoroutineScope) = com.dailyfocus.app.service.FocusSoundPlayer(scope)
+    @Provides @Singleton fun guard(@ApplicationContext c: Context, scope: CoroutineScope) = com.dailyfocus.app.service.FocusGuard(c, scope)
+    @Provides @Singleton fun effects(
+        @ApplicationContext c: Context, a: AlarmScheduler, n: Notifier,
+        s: com.dailyfocus.app.service.FocusSoundPlayer, g: com.dailyfocus.app.service.FocusGuard,
+    ): EngineEffects = AndroidEffects(c, a, n, s, g)
+    @Provides @Singleton fun extras(@ApplicationContext c: Context, db: AppDatabase, s: SettingsStore, t: TimeSource) = com.dailyfocus.app.data.repo.ExtrasRepository(c, db, s, t)
     @Provides @Singleton fun engine(db: AppDatabase, s: SettingsStore, t: TimeSource, e: EngineEffects) = DayEngine(db, s, t, e)
     @Provides @Singleton fun tasks(db: AppDatabase, s: SettingsStore, t: TimeSource, a: AlarmScheduler) = TaskRepository(db, s, t, a)
     @Provides @Singleton fun reports(db: AppDatabase, t: TimeSource) = ReportRepository(db, t)

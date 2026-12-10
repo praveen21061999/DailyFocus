@@ -1,5 +1,9 @@
+<!-- Kairo: an open progress ring (the Pomodoro timer) closing on a check mark, with a golden "moment" dot. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M54,30a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z M54,35a19,19 0,1 0,0 38a19,19 0,1 0,0 -38z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M52,42h4v13l9,6 -2,3.4 -11,-7.4z"/>
+    <path android:pathData="M54,32 A22,22 0 1,1 33.33,46.48"
+        android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round"/>
+    <path android:pathData="M45,54.5 L51.5,61 L64,47.5"
+        android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M33.33,46.48 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" android:fillColor="#FFFFC94A"/>
 </vector>

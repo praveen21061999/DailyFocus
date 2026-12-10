@@ -1,8 +1,12 @@
-# Daily Focus
+# Kairo (formerly Daily Focus)
 
 An offline-first Android app for planning a day, running one task at a time with Pomodoro / countdown / stopwatch / workout timers, managing breaks, surfacing untracked (idle) time, and building streaks. No account, no network, no cloud.
 
 > **Build status (honest):** this source was written in an environment **without the Android SDK and without access to Google Maven / Maven Central**. It has **not been compiled, run, or tested yet**, and **no APK is included**. The first real build happens when you run the steps below or push the project to GitHub (the included workflow builds the APK and runs the tests). Expect to fix a few compile errors on that first build. See `docs/TESTING.md` and `docs/KNOWN_LIMITATIONS.md`.
+
+## Highlights
+
+Start/End Day tracking · Pomodoro focus ring · fixed & flexible scheduling · day templates · recurring tasks · gym mode · idle tracking & correction · pie/line-chart statistics · weekly review with tips · habits · achievements · smart duration suggestions · read-only calendar import · focus sounds · Do Not Disturb & distraction nudges · home-screen widget · Quick Settings tile · app shortcuts · in-app tutorial · light/dark themes · JSON backup.
 
 ## Tech stack
 

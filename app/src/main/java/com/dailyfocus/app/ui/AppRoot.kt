@@ -1,6 +1,9 @@
 package com.dailyfocus.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,6 +13,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -34,11 +40,11 @@ import com.dailyfocus.app.ui.theme.DF
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab("dashboard", "Dashboard", Icons.Filled.Dashboard),
+    Tab("dashboard", "Home", Icons.Filled.Home),
     Tab("tasks", "Tasks", Icons.Filled.Checklist),
-    Tab("schedule", "Schedule", Icons.Filled.CalendarMonth),
+    Tab("add", "Add", Icons.Filled.Add),
     Tab("focus", "Focus", Icons.Filled.Timer),
-    Tab("settings", "Settings", Icons.Filled.Settings),
+    Tab("reports", "Stats", Icons.Filled.BarChart),
 )
 
 @Composable
@@ -52,11 +58,25 @@ fun AppRoot(vm: MainViewModel, pendingRoute: MutableState<String?>) {
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { vm.checkAchievements() }
     LaunchedEffect(pendingRoute.value) {
         val r = pendingRoute.value ?: return@LaunchedEffect
         pendingRoute.value = null
+        kotlinx.coroutines.delay(150)
         if (r == "endday") { nav.navigate("dashboard") { launchSingleTop = true }; vm.requestEndDay() }
-        else runCatching { nav.navigate(r) { launchSingleTop = true } }
+        else if (r == "startnext") { nav.navigateTab("focus"); vm.startNextTask() }
+        else if (r == "task/new") nav.navigate("task/new?date=${vm.today()}")
+        else {
+            // Only known in-app routes are accepted from outside intents (the activity is exported for shortcuts).
+            val known = setOf("dashboard", "tasks", "focus", "reports", "settings", "habits", "review", "achievements", "templates", "streaks", "notifications", "backup", "tutorial", "schedule")
+            if (r in known || r.startsWith("task/") || r.startsWith("taskdetail/")) runCatching { nav.navigate(r) { launchSingleTop = true } }
+        }
+    }
+    LaunchedEffect(s.tutorialDone) {
+        if (!s.tutorialDone) {
+            kotlinx.coroutines.delay(300) // let the NavHost attach its graph first
+            runCatching { nav.navigate("tutorial") { launchSingleTop = true } }
+        }
     }
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
@@ -65,22 +85,61 @@ fun AppRoot(vm: MainViewModel, pendingRoute: MutableState<String?>) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            Column {
+            if (current != "tutorial") Column {
                 if (timer.mode != TimerMode.NONE && current != "focus" && s.timer.miniTimer) MiniTimerBar(vm) { nav.navigateTab("focus") }
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     tabs.forEach { t ->
-                        NavigationBarItem(
-                            selected = current == t.route,
-                            onClick = { nav.navigateTab(t.route) },
-                            icon = { Icon(t.icon, contentDescription = null) },
-                            label = { Text(t.label) },
-                        )
+                        if (t.route == "add") {
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = { nav.navigate("task/new?date=${vm.today()}") },
+                                icon = {
+                                    Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Filled.Add, contentDescription = "Add task", tint = MaterialTheme.colorScheme.onPrimary)
+                                    }
+                                },
+                                colors = NavigationBarItemDefaults.colors(indicatorColor = Color.Transparent),
+                            )
+                        } else {
+                            NavigationBarItem(
+                                selected = current == t.route || (t.route == "tasks" && current == "schedule"),
+                                onClick = { nav.navigateTab(t.route) },
+                                icon = { Icon(t.icon, contentDescription = null) },
+                                label = { Text(t.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            )
+                        }
                     }
                 }
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = "dashboard", modifier = Modifier.padding(padding).fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val anim = s.appearance.animations
+        val tabRoutes = setOf("dashboard", "tasks", "focus", "reports")
+        NavHost(
+            nav, startDestination = "dashboard", modifier = Modifier.padding(padding).fillMaxSize().background(MaterialTheme.colorScheme.background),
+            enterTransition = {
+                if (!anim) EnterTransition.None
+                else if (targetState.destination.route in tabRoutes && initialState.destination.route in tabRoutes) fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.97f)
+                else slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(300)) + fadeIn(tween(300))
+            },
+            exitTransition = {
+                if (!anim) ExitTransition.None
+                else if (targetState.destination.route in tabRoutes && initialState.destination.route in tabRoutes) fadeOut(tween(180))
+                else slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(300), targetOffset = { it / 4 }) + fadeOut(tween(300))
+            },
+            popEnterTransition = {
+                if (!anim) EnterTransition.None
+                else slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(300), initialOffset = { it / 4 }) + fadeIn(tween(300))
+            },
+            popExitTransition = {
+                if (!anim) ExitTransition.None
+                else slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(300)) + fadeOut(tween(300))
+            },
+        ) {
+            composable("tutorial") { TutorialScreen(vm, nav) }
+            composable("habits") { HabitsScreen(vm, nav) }
+            composable("achievements") { AchievementsScreen(vm, nav) }
+            composable("review") { WeeklyReviewScreen(vm, nav) }
             composable("dashboard") { DashboardScreen(vm, nav) }
             composable("tasks") { TasksScreen(vm, nav) }
             composable("schedule") { ScheduleScreen(vm, nav) }
@@ -132,7 +191,12 @@ fun MiniTimerBar(vm: MainViewModel, onOpen: () -> Unit) {
         snap.phaseRemainingMs != null -> TimeUtil.formatDuration(snap.phaseRemainingMs)
         else -> TimeUtil.formatDuration(snap.phaseElapsedMs)
     }
-    Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+    Surface(
+        color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        shadowElevation = 6.dp,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 8.dp)
                 .semantics(mergeDescendants = true) { contentDescription = "Active timer: $label, $value. Open focus screen." },
@@ -163,14 +227,14 @@ fun GlobalDialogs(vm: MainViewModel, nav: NavHostController) {
             onDismissRequest = dismiss,
             title = { Text("Another task is running") },
             text = { Text("\"${d.activeName}\" is active. Only one task can run at a time. Pause it and start the new task?") },
-            confirmButton = { TextButton(onClick = { dismiss(); vm.startTask(d.requestedTaskId, switch = true) }) { Text("Switch task") } },
-            dismissButton = { TextButton(onClick = dismiss) { Text("Keep current") } },
+            confirmButton = { TextButton(onClick = { dismiss(); vm.startTask(d.requestedTaskId, switch = true) }) { Text("Switch task", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            dismissButton = { TextButton(onClick = dismiss) { Text("Keep current", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         )
         UiDialog.ResumeDayFirst -> AlertDialog(
             onDismissRequest = dismiss, title = { Text("Day is paused") },
             text = { Text("Resume the day to continue tracking. Your previous timer state will be restored.") },
-            confirmButton = { TextButton(onClick = { dismiss(); vm.resumeDay() }) { Text("Resume Day") } },
-            dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { dismiss(); vm.resumeDay() }) { Text("Resume Day", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            dismissButton = { TextButton(onClick = dismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         )
         is UiDialog.ChooseTemplate -> AlertDialog(
             onDismissRequest = dismiss, title = { Text("Choose a template") },
@@ -178,23 +242,23 @@ fun GlobalDialogs(vm: MainViewModel, nav: NavHostController) {
                 Column {
                     Text("Several templates are assigned to this day.", style = MaterialTheme.typography.bodyMedium)
                     d.templates.forEach { t ->
-                        TextButton(onClick = { dismiss(); vm.startDay(t.id) }) { Text(t.name) }
+                        TextButton(onClick = { dismiss(); vm.startDay(t.id) }) { Text(t.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 }
             },
-            confirmButton = {}, dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+            confirmButton = {}, dismissButton = { TextButton(onClick = dismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         )
         is UiDialog.EndPreviousDay -> AlertDialog(
             onDismissRequest = dismiss, title = { Text("Previous day still open") },
             text = { Text("The day of ${d.day.date} was never ended. End it now to save its summary, then start today.") },
-            confirmButton = { TextButton(onClick = { dismiss(); vm.requestEndDay() }) { Text("End ${d.day.date}") } },
-            dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { dismiss(); vm.requestEndDay() }) { Text("End ${d.day.date}", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            dismissButton = { TextButton(onClick = dismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         )
         is UiDialog.ReopenDay -> AlertDialog(
             onDismissRequest = dismiss, title = { Text("Day already ended") },
             text = { Text("Today's day was ended. Reopen it to keep tracking? No duplicate day will be created.") },
-            confirmButton = { TextButton(onClick = { dismiss(); vm.reopenDay(d.day.date) }) { Text("Reopen") } },
-            dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { dismiss(); vm.reopenDay(d.day.date) }) { Text("Reopen", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            dismissButton = { TextButton(onClick = dismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         )
         is UiDialog.LateStart -> AlertDialog(
             onDismissRequest = dismiss, title = { Text("You started later than planned") },
@@ -211,15 +275,15 @@ fun GlobalDialogs(vm: MainViewModel, nav: NavHostController) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { dismiss(); vm.applyPlacement(d.placement) }) { Text("Apply") } },
-            dismissButton = { TextButton(onClick = dismiss) { Text("Keep schedule") } },
+            confirmButton = { TextButton(onClick = { dismiss(); vm.applyPlacement(d.placement) }) { Text("Apply", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            dismissButton = { TextButton(onClick = dismiss) { Text("Keep schedule", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         )
         is UiDialog.EndDay -> EndDayDialog(d.tasks, onDismiss = dismiss) { map -> dismiss(); vm.endDay(map) }
         is UiDialog.Summary -> AlertDialog(
             onDismissRequest = dismiss, title = { Text("Day summary · ${d.summary.date}") },
             text = { DaySummaryContent(d.summary) },
-            confirmButton = { TextButton(onClick = { dismiss(); nav.navigate("reports") }) { Text("View report") } },
-            dismissButton = { TextButton(onClick = dismiss) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { dismiss(); nav.navigate("reports") }) { Text("View report", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            dismissButton = { TextButton(onClick = dismiss) { Text("Close", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         )
         is UiDialog.TakeBreak -> BreakPickerDialog(vm, onDismiss = dismiss)
     }
@@ -240,15 +304,15 @@ fun EndDayDialog(tasks: List<TaskEntity>, onDismiss: () -> Unit, onConfirm: (Map
                         Text(t.name, style = MaterialTheme.typography.titleSmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(EndDisposition.CARRY_FORWARD to "Tomorrow", EndDisposition.MISSED to "Missed", EndDisposition.SKIP to "Skip").forEach { (disp, label) ->
-                                FilterChip(selected = choices[t.id] == disp, onClick = { choices[t.id] = disp }, label = { Text(label) })
+                                FilterChip(selected = choices[t.id] == disp, onClick = { choices[t.id] = disp }, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                             }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(choices.toMap()) }) { Text("End Day") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onConfirm(choices.toMap()) }) { Text("End Day", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
     )
 }
 
@@ -312,6 +376,6 @@ fun BreakPickerDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 vm.takeBreak(type, if (type == null) null else minutes, null, autoResume)
             }) { Text("Start break") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
     )
 }

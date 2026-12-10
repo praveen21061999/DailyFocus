@@ -11,6 +11,8 @@ import kotlinx.serialization.Serializable
 data class AppSettings(
     val version: Int = 1,
     val onboardingDone: Boolean = false,
+    /** False until the in-app tutorial has been seen (or skipped). */
+    val tutorialDone: Boolean = false,
     val profile: UserProfile = UserProfile(),
     val appearance: Appearance = Appearance(),
     val schedule: ScheduleSettings = ScheduleSettings(),
@@ -21,12 +23,38 @@ data class AppSettings(
     val features: FeatureFlags = FeatureFlags(),
     val notifications: NotificationPrefs = NotificationPrefs(),
     val backup: BackupSettings = BackupSettings(),
+    val extras: ExtrasSettings = ExtrasSettings(),
+)
+
+@Serializable
+enum class FocusSound(val label: String) { NONE("Off"), RAIN("Rain"), WHITE("White noise"), BROWN("Brown noise"), CAFE("Café"), OCEAN("Ocean waves") }
+
+/** Settings for focus sounds, distraction guard, calendar import, weekly review, estimates and achievements. */
+@Serializable
+data class ExtrasSettings(
+    val focusSound: FocusSound = FocusSound.NONE,
+    val soundVolume: Float = 0.5f,
+    /** Stop the sound after this many minutes of a focus interval (0 = play for the whole interval). */
+    val soundAutoStopMin: Int = 0,
+    val dndDuringFocus: Boolean = false,
+    val distractionGuard: Boolean = false,
+    /** Package names that trigger a "back to focus" nudge. */
+    val blockedApps: List<String> = emptyList(),
+    val calendarImport: Boolean = false,
+    /** Empty = all visible calendars. */
+    val calendarIds: List<Long> = emptyList(),
+    val weeklyReview: Boolean = true,
+    /** java.time.DayOfWeek value (7 = Sunday). */
+    val weeklyReviewDay: Int = 7,
+    val weeklyReviewMin: Int = 20 * 60,
+    val smartEstimates: Boolean = true,
+    val unlockedAchievements: List<String> = emptyList(),
 )
 
 @Serializable
 data class UserProfile(
     val username: String = "",
-    val appName: String = "Daily Focus",
+    val appName: String = "Kairo",
     val greeting: String = "",
     /** 0 = default green icon, 1 = alternate blue icon. */
     val launcherIcon: Int = 0,
@@ -39,6 +67,8 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 @Serializable
 data class Appearance(
+    /** "focus" (blue/navy, default), "calm" (original green) or "custom" (the colors below). */
+    val preset: String = "focus",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val primary: String = "#568B75",
     val secondary: String = "#86B6A0",
@@ -193,6 +223,8 @@ data class FeatureFlags(
     val notificationActions: Boolean = true,
     val autoBackup: Boolean = false,
     val dailyHistory: Boolean = true,
+    val habits: Boolean = true,
+    val achievements: Boolean = true,
 ) {
     /** Enforces dependencies between features. At least one scheduling mode and one timer type stay on. */
     fun normalized(): FeatureFlags {
@@ -228,13 +260,16 @@ object NotificationEvents {
     const val NEXT_TASK = "next_task"
     const val END_DAY = "end_day"
     const val STREAK = "streak"
+    const val WEEKLY = "weekly_review"
+    const val ACHIEVEMENT = "achievement"
+    const val DISTRACTION = "distraction"
 
     val labels = linkedMapOf(
         START_DAY to "Start Day reminder", UPCOMING to "Upcoming task", ACTIVE to "Active task timer",
         POMODORO_DONE to "Pomodoro completed", BREAK_DONE to "Break completed", TASK_END to "Task end time reached",
         OVERTIME to "Overtime", IDLE to "Idle threshold", GYM_REMINDER to "Gym reminder",
         GYM_REST_DONE to "Gym rest completed", NEXT_TASK to "Next task", END_DAY to "End Day reminder",
-        STREAK to "Streak reminder",
+        STREAK to "Streak reminder", WEEKLY to "Weekly review", ACHIEVEMENT to "Achievement unlocked", DISTRACTION to "Distraction nudge",
     )
 }
 

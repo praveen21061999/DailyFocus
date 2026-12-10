@@ -81,6 +81,22 @@ class ReportRepository(private val db: AppDatabase, private val time: TimeSource
             .sortedByDescending { it.interval.startAt }
     }
 
+    /** Productive minutes per clock hour (0–23) for one day session date. */
+    suspend fun hourlyFocus(date: LocalDate): List<Float> {
+        val now = time.now()
+        val cls = classificationMap()
+        val zone = time.zone()
+        val ivs = db.intervals().getByDateRange(date.toString(), date.toString())
+            .filter { it.kind == IntervalKind.FOCUS && cls[it.classificationId]?.category == ClassCategory.PRODUCTIVE }
+        val out = FloatArray(24)
+        val dayStart = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        for (h in 0 until 24) {
+            val ws = dayStart + h * 3_600_000L
+            out[h] = ivs.sumOf { TimeAccounting.span(it, now, ws, ws + 3_600_000L) } / 60_000f
+        }
+        return out.toList()
+    }
+
     suspend fun pomodorosToday(day: DaySession?): Int {
         if (day == null) return 0
         val execIds = db.intervals().getForDay(day.id).mapNotNull { it.executionId }.toSet()

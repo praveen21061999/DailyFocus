@@ -1,6 +1,7 @@
 package com.dailyfocus.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,10 +32,12 @@ import com.dailyfocus.app.ui.theme.hex
 import kotlinx.coroutines.launch
 
 @Composable
-fun ScheduleScreen(vm: MainViewModel, nav: NavHostController) {
+fun ScheduleScreen(vm: MainViewModel, nav: NavHostController, externalDate: String? = null) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val cfg = settings ?: return
-    var date by rememberSaveable { mutableStateOf(vm.today()) }
+    var localDate by rememberSaveable { mutableStateOf(vm.today()) }
+    val date = externalDate ?: localDate
+    val embedded = externalDate != null
     var arrange by rememberSaveable { mutableStateOf(false) }
     val tasks by remember(date) { vm.tasks.observeDate(date) }.collectAsStateWithLifecycle(emptyList())
     val day by remember(date) { vm.db.days().observeByDate(date) }.collectAsStateWithLifecycle(null)
@@ -52,17 +55,18 @@ fun ScheduleScreen(vm: MainViewModel, nav: NavHostController) {
 
     fun pushUndo() { undo.add(vm.tasks.snapshot(tasks)); if (undo.size > 20) undo.removeAt(0) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (embedded) 0.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Schedule", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (!embedded) Text("Schedule", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            else Spacer(Modifier.weight(1f))
             IconButton(enabled = undo.isNotEmpty(), onClick = { val snap = undo.removeAt(undo.lastIndex); scope.launch { vm.tasks.restore(snap); vm.message("Change undone") } }) {
                 Icon(Icons.AutoMirrored.Filled.Undo, "Undo schedule change")
             }
         }
-        DateBar(date, vm.today()) { date = it }
+        if (!embedded) DateBar(date, vm.today()) { localDate = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(!arrange, { arrange = false }, label = { Text("Timeline") })
-            if (cfg.features.dragAndDrop && cfg.features.flexibleScheduling) FilterChip(arrange, { arrange = true }, label = { Text("Arrange flexible") })
+            FilterChip(!arrange, { arrange = false }, label = { Text("Timeline", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+            if (cfg.features.dragAndDrop && cfg.features.flexibleScheduling) FilterChip(arrange, { arrange = true }, label = { Text("Arrange flexible", maxLines = 1, overflow = TextOverflow.Ellipsis) })
             Spacer(Modifier.weight(1f))
             if (cfg.features.flexibleScheduling && cfg.features.autoRescheduling) TextButton(onClick = {
                 pushUndo(); scope.launch { val p = vm.tasks.reflow(date); vm.message(if (p?.overflow?.isNotEmpty() == true) "${p.overflow.size} task(s) don't fit before day end" else "Flexible tasks rescheduled") }
@@ -115,7 +119,7 @@ fun ScheduleScreen(vm: MainViewModel, nav: NavHostController) {
                 SectionTitle("Unscheduled")
                 unscheduled.forEach { t -> TaskRow(t, classes.firstOrNull { it.id == t.classificationId }, use24, onClick = { editing = t }) }
             }
-            if (open.isEmpty()) EmptyState("Empty day", "Add tasks or apply a day template.") { Button(onClick = { nav.navigate("task/new?date=$date") }) { Text("Add task") } }
+            if (open.isEmpty()) EmptyState("Empty day", "Add tasks or apply a day template.") { Button(onClick = { nav.navigate("task/new?date=$date") }) { Text("Add task", maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         }
         Spacer(Modifier.height(48.dp))
     }
@@ -222,7 +226,7 @@ private fun BlockEditor(vm: MainViewModel, t: TaskEntity, onBefore: () -> Unit, 
                 }
             }) { Text(if (conflicts?.isNotEmpty() == true) "Save anyway" else "Save") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
     )
     if (confirmFixed) ConfirmDialog(
         "Move fixed task?",

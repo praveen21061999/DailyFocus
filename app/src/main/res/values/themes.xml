@@ -4,7 +4,7 @@
         <item name="android:windowBackground">@color/df_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
     </style>
-    <color name="df_background">#F4F7F5</color>
-    <color name="df_primary">#568B75</color>
-    <color name="df_alt">#789CC9</color>
+    <color name="df_background">#F7F8FC</color>
+    <color name="df_primary">#5B85EB</color>
+    <color name="df_alt">#2D2F4D</color>
 </resources>

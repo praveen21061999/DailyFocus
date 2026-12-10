@@ -1,6 +1,9 @@
 package com.dailyfocus.app.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -37,16 +40,19 @@ fun ScreenHeader(title: String, nav: NavHostController, action: (@Composable () 
 fun maskLabel(mask: Int): String = if (mask == 0) "Not assigned" else DayOfWeek.entries.filter { Recurrence.maskHas(mask, it) }.joinToString { it.name.take(3).lowercase().replaceFirstChar(Char::uppercase) }
 
 @Composable
-fun TemplatesScreen(vm: MainViewModel, nav: NavHostController) {
+fun TemplatesScreen(vm: MainViewModel, nav: NavHostController, embedded: Boolean = false) {
     val templates by remember { vm.tasks.observeTemplates() }.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf<DailyTemplate?>(null) }
     var saveDay by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            ScreenHeader("Day templates", nav) { TextButton(onClick = { nav.navigate("template/new") }) { Text("New") } }
+            if (!embedded) ScreenHeader("Day templates", nav)
+            Button(onClick = { nav.navigate("template/new") }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = MaterialTheme.shapes.medium) {
+                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("Create new template")
+            }
             Text("Assign templates to weekdays. They load automatically on Start Day. Re-applying never duplicates tasks.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
-            TextButton(onClick = { saveDay = true }) { Text("Save today as a template") }
+            TextButton(onClick = { saveDay = true }) { Text("Save today as a template", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         if (templates.isEmpty()) item { EmptyState("No templates", "Examples: \"Productive Day + Gym\" for Mon/Wed, \"Study Day\" for Tue, \"Rest Day\" for Sun.") }
         items(templates, key = { it.id }) { t ->
@@ -77,9 +83,9 @@ fun TemplatesScreen(vm: MainViewModel, nav: NavHostController) {
         var mask by remember { mutableIntStateOf(0) }
         AlertDialog(
             onDismissRequest = { saveDay = false }, title = { Text("Save today as template") },
-            text = { Column { OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true); Spacer(Modifier.height(8.dp)); WeekdaySelector(mask, { mask = it }) } },
-            confirmButton = { TextButton(onClick = { saveDay = false; scope.launch { vm.tasks.saveDayAsTemplate(vm.today(), name.ifBlank { "My day" }, mask); vm.message("Template saved") } }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { saveDay = false }) { Text("Cancel") } },
+            text = { Column { OutlinedTextField(name, { name = it }, label = { Text("Name", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true); Spacer(Modifier.height(8.dp)); WeekdaySelector(mask, { mask = it }) } },
+            confirmButton = { TextButton(onClick = { saveDay = false; scope.launch { vm.tasks.saveDayAsTemplate(vm.today(), name.ifBlank { "My day" }, mask); vm.message("Template saved") } }) { Text("Save", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            dismissButton = { TextButton(onClick = { saveDay = false }) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         )
     }
 }
@@ -95,45 +101,74 @@ fun TemplateEditScreen(vm: MainViewModel, nav: NavHostController, id: String) {
     val items = remember { mutableStateListOf<TemplateTask>() }
     var loaded by remember { mutableStateOf(id == "new") }
     var editing by remember { mutableStateOf<TemplateTask?>(null) }
+    var advancedTpl by remember { mutableStateOf(false) }
     LaunchedEffect(id) {
         if (id != "new") { vm.tasks.template(id)?.let { tpl = it }; items.clear(); items.addAll(vm.tasks.templateTasks(id)); loaded = true }
     }
     if (!loaded) return
     val use24 = cfg.schedule.use24h
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ScreenHeader(if (id == "new") "New template" else "Edit template", nav) {
-            Button(enabled = tpl.name.isNotBlank(), onClick = { scope.launch { vm.tasks.saveTemplate(tpl, items.toList()); vm.message("Template saved"); nav.popBackStack() } }) { Text("Save") }
+    fun save() = scope.launch { vm.tasks.saveTemplate(tpl.copy(name = tpl.name.trim()), items.toList()); vm.message("Template saved"); nav.popBackStack() }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ScreenHeader(if (id == "new") "Create template" else "Edit template", nav)
+        OutlinedTextField(tpl.name, { tpl = tpl.copy(name = it) }, label = { Text("Template name", maxLines = 1, overflow = TextOverflow.Ellipsis) }, placeholder = { Text("e.g. Productive day + Gym") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+        DFCard {
+            Text("Follow this template on", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            WeekdaySelector(tpl.weekdayMask, { tpl = tpl.copy(weekdayMask = it) })
+            Spacer(Modifier.height(4.dp))
+            Text(if (tpl.weekdayMask == 0) "No days selected: apply it manually from Tasks." else "Loads automatically on Start Day for: ${maskLabel(tpl.weekdayMask)}", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TimeField("Day start", tpl.dayStartMin, use24, { it?.let { m -> tpl = tpl.copy(dayStartMin = m) } }, Modifier.weight(1f))
+                TimeField("Day end", tpl.dayEndMin, use24, { it?.let { m -> tpl = tpl.copy(dayEndMin = if (m <= tpl.dayStartMin) m + 1440 else m) } }, Modifier.weight(1f))
+            }
         }
-        OutlinedTextField(tpl.name, { tpl = tpl.copy(name = it) }, label = { Text("Template name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Text("Assigned weekdays", style = MaterialTheme.typography.labelLarge)
-        WeekdaySelector(tpl.weekdayMask, { tpl = tpl.copy(weekdayMask = it) })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TimeField("Day start", tpl.dayStartMin, use24, { it?.let { m -> tpl = tpl.copy(dayStartMin = m) } }, Modifier.weight(1f))
-            TimeField("Day end", tpl.dayEndMin, use24, { it?.let { m -> tpl = tpl.copy(dayEndMin = if (m <= tpl.dayStartMin) m + 1440 else m) } }, Modifier.weight(1f))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Tasks (${items.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Total ${minutesLabel(items.sumOf { it.durationMin })} · long-press ⋮⋮ to reorder", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
+            }
+            FilledTonalButton(onClick = { editing = TemplateTask(templateId = tpl.id, name = "", classificationId = SystemClassIds.PRODUCTIVE, timerType = cfg.timer.defaultTimer, durationMin = 60) }) {
+                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text("Add task")
+            }
         }
-        Stepper("Priority (lower wins)", tpl.priority, { tpl = tpl.copy(priority = it) }, min = 0, max = 99)
-        ColorField("Template color", tpl.colorHex, { tpl = tpl.copy(colorHex = it) })
-        SectionTitle("Tasks, breaks & activities", action = {
-            TextButton(onClick = { editing = TemplateTask(templateId = tpl.id, name = "", classificationId = SystemClassIds.PRODUCTIVE, timerType = cfg.timer.defaultTimer, durationMin = 60) }) { Text("Add") }
-        })
-        Text("Fixed items keep their time. Flexible items are placed in order into free time when the template is applied.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
+        if (items.isEmpty()) BigEmptyState(Icons.Filled.PlaylistAdd, "No tasks yet", "Add tasks with a start time and an estimation. Tasks without a start time fill the free time in order.")
         ReorderableColumn(items.toList(), keyOf = { it.id }, onMove = { list -> items.clear(); items.addAll(list) }) { item, _, handle ->
-            DFCard(onClick = { editing = item }, modifier = Modifier.padding(vertical = 4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            val c = classes.firstOrNull { it.id == item.classificationId }
+            Card(
+                onClick = { editing = item }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = androidx.compose.foundation.BorderStroke(1.dp, DF.tokens.border),
+            ) {
+                Row(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     DragHandle(handle)
+                    CategoryIcon(c, size = 40.dp)
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(item.name.ifBlank { "(unnamed)" }, style = MaterialTheme.typography.titleSmall)
+                        Text(item.name.ifBlank { "(unnamed)" }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            (if (item.scheduleType == ScheduleType.FIXED && item.startMin != null) TimeUtil.formatMinuteOfDay(item.startMin, use24) + " · " else "Flexible · ") +
-                                minutesLabel(item.durationMin) + " · " + (classes.firstOrNull { it.id == item.classificationId }?.name ?: ""),
+                            (item.startMin?.let { TimeUtil.formatMinuteOfDay(it, use24) + " – " + TimeUtil.formatMinuteOfDay(it + item.durationMin, use24) } ?: "Any time") +
+                                " · " + minutesLabel(item.durationMin) + " · " + (c?.name ?: ""),
                             style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary,
                         )
                     }
-                    IconButton(onClick = { items.remove(item) }) { Icon(Icons.Filled.Delete, "Remove ${item.name}") }
+                    IconButton(onClick = { items.remove(item) }) { Icon(Icons.Filled.Delete, "Remove ${item.name}", tint = DF.tokens.stop) }
                 }
             }
         }
-        Spacer(Modifier.height(40.dp))
+        TextButton(onClick = { advancedTpl = !advancedTpl }) { Text(if (advancedTpl) "Fewer options" else "More options (priority, color)") }
+        AnimatedVisibility(advancedTpl) {
+            Column {
+                Stepper("Priority when days overlap (lower wins)", tpl.priority, { tpl = tpl.copy(priority = it) }, min = 0, max = 99)
+                ColorField("Template color", tpl.colorHex, { tpl = tpl.copy(colorHex = it) })
+            }
+        }
+        Button(enabled = tpl.name.isNotBlank(), onClick = { save() }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = MaterialTheme.shapes.medium) {
+            Text(if (id == "new") "Create template" else "Save template")
+        }
+        if (tpl.name.isBlank()) Text("Enter a template name to save.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
+        Spacer(Modifier.height(24.dp))
     }
     editing?.let { e ->
         TemplateTaskDialog(e, classes, workouts, use24, cfg.features.gymMode, onDismiss = { editing = null }) { updated ->
@@ -150,42 +185,41 @@ private fun TemplateTaskDialog(
     onDismiss: () -> Unit, onSave: (TemplateTask) -> Unit,
 ) {
     var t by remember { mutableStateOf(initial) }
+    val isNew = initial.name.isBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Template item") },
+        title = { Text(if (isNew) "Add task to template" else "Edit template task") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(t.name, { t = t.copy(name = it) }, label = { Text("Name") }, singleLine = true)
-                Text("Classification", style = MaterialTheme.typography.labelLarge)
-                classes.filter { it.enabled && it.category != ClassCategory.IDLE }.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        row.forEach { c ->
-                            FilterChip(t.classificationId == c.id, {
-                                t = t.copy(classificationId = c.id, timerType = c.defaultTimer, breakType = if (c.category == ClassCategory.BREAK) (t.breakType ?: BreakType.CUSTOM) else null, countsForStreak = c.category != ClassCategory.BREAK)
-                            }, label = { Text(c.name) })
-                        }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(t.name, { t = t.copy(name = it) }, label = { Text("Task name", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                TypePicker(classes, t.classificationId, onSelect = { c ->
+                    t = t.copy(
+                        classificationId = c.id, timerType = c.defaultTimer.takeIf { it != TimerType.BREAK } ?: TimerType.COUNTDOWN,
+                        breakType = if (c.category == ClassCategory.BREAK) (t.breakType ?: BreakType.CUSTOM) else null,
+                        countsForStreak = c.category != ClassCategory.BREAK,
+                    )
+                })
+                TimeField("Start time (optional)", t.startMin, use24, { m ->
+                    t = t.copy(startMin = m, scheduleType = if (m != null) ScheduleType.FIXED else ScheduleType.FLEXIBLE)
+                }, Modifier.fillMaxWidth(), allowClear = true)
+                DurationInput(t.durationMin, { t = t.copy(durationMin = it) }, label = "Estimation")
+                Text(
+                    t.startMin?.let { "${TimeUtil.formatMinuteOfDay(it, use24)} – ${TimeUtil.formatMinuteOfDay(it + t.durationMin, use24)}" } ?: "No start time: placed in free time, in list order",
+                    style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary,
+                )
+                if (gym && classes.firstOrNull { it.id == t.classificationId }?.category == ClassCategory.GYM && workouts.isNotEmpty()) {
+                    Text("Workout routine", style = MaterialTheme.typography.labelLarge)
+                    workouts.forEach { w ->
+                        FilterChip(t.workoutTemplateId == w.id, {
+                            t = if (t.workoutTemplateId == w.id) t.copy(workoutTemplateId = null) else t.copy(workoutTemplateId = w.id, timerType = TimerType.WORKOUT, durationMin = w.plannedMin)
+                        }, label = { Text(w.name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(t.scheduleType == ScheduleType.FIXED, { t = t.copy(scheduleType = ScheduleType.FIXED, startMin = t.startMin ?: 9 * 60) }, label = { Text("Fixed") })
-                    FilterChip(t.scheduleType == ScheduleType.FLEXIBLE, { t = t.copy(scheduleType = ScheduleType.FLEXIBLE, startMin = null) }, label = { Text("Flexible") })
-                }
-                if (t.scheduleType == ScheduleType.FIXED) TimeField("Start", t.startMin, use24, { t = t.copy(startMin = it) })
-                Stepper("Duration", t.durationMin, { t = t.copy(durationMin = it) }, step = 5, min = 5, max = 720, suffix = " min")
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(TimerType.POMODORO, TimerType.COUNTDOWN, TimerType.STOPWATCH, TimerType.WORKOUT).forEach { tt ->
-                        FilterChip(t.timerType == tt, { t = t.copy(timerType = tt) }, label = { Text(tt.name.take(5).lowercase()) })
-                    }
-                }
-                if (gym && t.timerType == TimerType.WORKOUT) {
-                    Text("Workout", style = MaterialTheme.typography.labelLarge)
-                    workouts.forEach { w -> FilterChip(t.workoutTemplateId == w.id, { t = t.copy(workoutTemplateId = w.id, durationMin = w.plannedMin) }, label = { Text(w.name) }) }
                 }
                 SwitchRow("Reminder", t.notify, { t = t.copy(notify = it) })
             }
         },
-        confirmButton = { TextButton(enabled = t.name.isNotBlank(), onClick = { onSave(t) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { Button(enabled = t.name.isNotBlank(), onClick = { onSave(t.copy(name = t.name.trim())) }) { Text(if (isNew) "Add" else "Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
     )
 }
 
@@ -199,12 +233,12 @@ fun GymTemplatesScreen(vm: MainViewModel, nav: NavHostController) {
     var confirm by remember { mutableStateOf<WorkoutTemplate?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            ScreenHeader("Workout templates", nav) { TextButton(onClick = { nav.navigate("gymtemplate/new") }) { Text("New") } }
+            ScreenHeader("Workout templates", nav) { TextButton(onClick = { nav.navigate("gymtemplate/new") }) { Text("New", maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             Text("Create a task with the Workout timer and pick a routine to use gym mode.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
         }
         if (templates.isEmpty()) item {
             EmptyState("No routines yet", "Examples: Chest & Triceps, Back & Biceps, Legs & Core, Full Body. Everything is editable.") {
-                Button(onClick = { scope.launch { seedExampleWorkouts(vm) } }) { Text("Add example routines") }
+                Button(onClick = { scope.launch { seedExampleWorkouts(vm) } }) { Text("Add example routines", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         items(templates, key = { it.id }) { t ->
@@ -256,19 +290,19 @@ fun GymTemplateEditScreen(vm: MainViewModel, nav: NavHostController, id: String)
     if (!loaded) return
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ScreenHeader(if (id == "new") "New routine" else "Edit routine", nav) {
-            Button(enabled = tpl.name.isNotBlank(), onClick = { scope.launch { vm.tasks.saveWorkoutTemplate(tpl, exercises.toList()); nav.popBackStack() } }) { Text("Save") }
+            Button(enabled = tpl.name.isNotBlank(), onClick = { scope.launch { vm.tasks.saveWorkoutTemplate(tpl, exercises.toList()); nav.popBackStack() } }) { Text("Save", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        OutlinedTextField(tpl.name, { tpl = tpl.copy(name = it) }, label = { Text("Routine name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(tpl.name, { tpl = tpl.copy(name = it) }, label = { Text("Routine name", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Text("Days", style = MaterialTheme.typography.labelLarge)
         WeekdaySelector(tpl.weekdayMask, { tpl = tpl.copy(weekdayMask = it) })
         Stepper("Planned duration", tpl.plannedMin, { tpl = tpl.copy(plannedMin = it) }, step = 5, min = 10, max = 240, suffix = " min")
         Stepper("Rest between sets", tpl.restBetweenSetsSec, { tpl = tpl.copy(restBetweenSetsSec = it) }, step = 15, min = 0, max = 600, suffix = " s")
         Stepper("Rest between exercises", tpl.restBetweenExercisesSec, { tpl = tpl.copy(restBetweenExercisesSec = it) }, step = 15, min = 0, max = 900, suffix = " s")
-        SectionTitle("Exercises", action = { TextButton(onClick = { exercises.add(WorkoutExercise(templateId = tpl.id, name = "Exercise ${exercises.size + 1}", sortOrder = exercises.size)) }) { Text("Add") } })
+        SectionTitle("Exercises", action = { TextButton(onClick = { exercises.add(WorkoutExercise(templateId = tpl.id, name = "Exercise ${exercises.size + 1}", sortOrder = exercises.size)) }) { Text("Add", maxLines = 1, overflow = TextOverflow.Ellipsis) } })
         exercises.forEachIndexed { i, e ->
             DFCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(e.name, { exercises[i] = e.copy(name = it) }, label = { Text("Exercise") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(e.name, { exercises[i] = e.copy(name = it) }, label = { Text("Exercise", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, modifier = Modifier.weight(1f))
                     IconButton(onClick = { exercises.removeAt(i) }) { Icon(Icons.Filled.Delete, "Remove ${e.name}") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -281,7 +315,7 @@ fun GymTemplateEditScreen(vm: MainViewModel, nav: NavHostController, id: String)
                     NumberField("Rest/sets", e.restBetweenSetsSec ?: tpl.restBetweenSetsSec, { exercises[i] = e.copy(restBetweenSetsSec = it) }, Modifier.weight(1f), min = 0, max = 900, suffix = "s")
                     NumberField("Rest after", e.restAfterSec ?: tpl.restBetweenExercisesSec, { exercises[i] = e.copy(restAfterSec = it) }, Modifier.weight(1f), min = 0, max = 900, suffix = "s")
                 }
-                OutlinedTextField(e.notes, { exercises[i] = e.copy(notes = it) }, label = { Text("Notes") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(e.notes, { exercises[i] = e.copy(notes = it) }, label = { Text("Notes", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         }
         Spacer(Modifier.height(40.dp))

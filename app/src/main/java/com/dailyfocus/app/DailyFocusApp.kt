@@ -34,6 +34,7 @@ class DailyFocusApp : Application() {
             // Restore and reconcile persisted timer/day state after process death or force-stop.
             engine.reconcile()
             alarms.sync()
+            com.dailyfocus.app.service.AppShortcuts.publish(this@DailyFocusApp)
         }
         scope.launch {
             settings.settings.map { it.features.autoBackup to it.backup.frequencyHours }.distinctUntilChanged().collect { (on, hours) ->

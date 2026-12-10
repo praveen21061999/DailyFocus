@@ -229,6 +229,8 @@ class Notifier(
     private fun routeFor(e: EngineEvent) = when (e.event) {
         NotificationEvents.IDLE -> "reports"
         NotificationEvents.END_DAY, NotificationEvents.STREAK -> "dashboard"
+        NotificationEvents.WEEKLY -> "review"
+        NotificationEvents.ACHIEVEMENT -> "achievements"
         NotificationEvents.UPCOMING, NotificationEvents.NEXT_TASK -> "tasks"
         else -> "focus"
     }

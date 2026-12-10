@@ -37,6 +37,8 @@ interface ServiceEntryPoint {
     fun time(): TimeSource
     fun scope(): CoroutineScope
     fun backup(): com.dailyfocus.app.backup.BackupManager
+    fun sound(): FocusSoundPlayer
+    fun guard(): FocusGuard
 }
 
 fun Context.entryPoint(): ServiceEntryPoint = EntryPointAccessors.fromApplication(applicationContext, ServiceEntryPoint::class.java)
@@ -55,9 +57,15 @@ class AndroidEffects(
     private val context: Context,
     private val alarms: AlarmScheduler,
     private val notifier: Notifier,
+    private val sound: FocusSoundPlayer,
+    private val guard: FocusGuard,
 ) : EngineEffects {
 
     override suspend fun onStateChanged(state: ActiveTimerState, day: DaySession?, openInterval: TimeInterval?, settings: AppSettings) {
+        runCatching { sound.update(state, settings, System.currentTimeMillis()) }
+        runCatching { guard.update(state, settings) }
+        runCatching { WidgetUpdater.refresh(context) }
+        FocusTileService.requestUpdate(context)
         alarms.schedulePhase(state)
         alarms.scheduleOvertime(state)
         alarms.scheduleIdle(openInterval, day)
@@ -108,7 +116,7 @@ class TimerService : Service() {
         val n = latest
         if (n == null) {
             // startForegroundService() obliges us to call startForeground() before stopping.
-            startFg(androidx.core.app.NotificationCompat.Builder(this, Channels.TIMER).setSmallIcon(com.dailyfocus.app.R.drawable.ic_notification).setContentTitle("Daily Focus").setSilent(true).build())
+            startFg(androidx.core.app.NotificationCompat.Builder(this, Channels.TIMER).setSmallIcon(com.dailyfocus.app.R.drawable.ic_notification).setContentTitle("Kairo").setSilent(true).build())
             stopNow()
             return START_NOT_STICKY
         }
@@ -253,6 +261,7 @@ class AlarmReceiver : BroadcastReceiver() {
         const val END_DAY = "com.dailyfocus.app.alarm.END_DAY"
         const val SNOOZED = "com.dailyfocus.app.alarm.SNOOZED"
         const val OVERTIME = "com.dailyfocus.app.alarm.OVERTIME"
+        const val WEEKLY = "com.dailyfocus.app.alarm.WEEKLY"
         const val EXTRA_VERSION = "version"
         const val EXTRA_INTERVAL = "interval"
         const val EXTRA_TASK = "task"
@@ -268,6 +277,10 @@ class AlarmReceiver : BroadcastReceiver() {
             val cfg = settings().current()
             when (intent.action) {
                 PHASE -> engine().onPhaseDue(intent.getLongExtra(EXTRA_VERSION, -1))
+                WEEKLY -> {
+                    notifier().postEvent(EngineEvent(NotificationEvents.WEEKLY, "Your weekly review is ready", "See your best day, focus trend and tips for next week."), cfg)
+                    alarms().sync()
+                }
                 OVERTIME -> {
                     val s = db().activeTimer().get() ?: return@async
                     if (s.version != intent.getLongExtra(EXTRA_VERSION, -1) || s.mode == TimerMode.NONE || s.paused) return@async
