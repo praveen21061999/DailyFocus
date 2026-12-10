@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DailyFocus" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/df_background_night</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+    <color name="df_background_night">#151C19</color>
+</resources>

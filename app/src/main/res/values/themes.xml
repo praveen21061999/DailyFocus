@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DailyFocus" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/df_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+    <color name="df_background">#F4F7F5</color>
+    <color name="df_primary">#568B75</color>
+    <color name="df_alt">#789CC9</color>
+</resources>

@@ -1,0 +1,521 @@
+{
+  "schemaVersion": "1.0",
+  "applicationName": "Daily Focus",
+  "exportedAt": "2026-03-02T20:15:00Z",
+  "exportType": "full",
+  "userProfile": {
+    "username": "Asha",
+    "appName": "Daily Focus",
+    "greeting": "",
+    "launcherIcon": 0,
+    "headerStyle": "standard"
+  },
+  "settings": {
+    "version": 1,
+    "onboardingDone": true,
+    "profile": {
+      "username": "Asha",
+      "appName": "Daily Focus",
+      "greeting": "",
+      "launcherIcon": 0,
+      "headerStyle": "standard"
+    },
+    "timer": {
+      "defaultTimer": "POMODORO",
+      "focusMin": 25,
+      "shortBreakMin": 5,
+      "longBreakMin": 15,
+      "longBreakEvery": 4,
+      "autoStartBreak": false,
+      "autoStartFocus": false,
+      "overtime": true
+    },
+    "schedule": {
+      "dayStartMin": 420,
+      "dayEndMin": 1320,
+      "workingDaysMask": 31,
+      "restDaysMask": 64,
+      "use24h": false
+    },
+    "_comment": "abridged: every AppSettings field is exported; missing fields fall back to defaults on import"
+  },
+  "featureFlags": {
+    "pomodoro": true,
+    "countdown": true,
+    "stopwatch": true,
+    "gymMode": true,
+    "idleTracking": true,
+    "streaks": true,
+    "autoBackup": false
+  },
+  "appearance": {
+    "themeMode": "SYSTEM",
+    "primary": "#568B75",
+    "secondary": "#86B6A0",
+    "background": "#F4F7F5",
+    "cardBackground": "#FFFFFF",
+    "textPrimary": "#25352E",
+    "textSecondary": "#718078",
+    "border": "#E0E7E3",
+    "success": "#478A68",
+    "warning": "#D6A34F",
+    "error": "#C96B6B",
+    "font": "default",
+    "fontScale": 1.0,
+    "cornerRadius": 16,
+    "spacing": 12,
+    "animations": true,
+    "compact": false
+  },
+  "classifications": [
+    {
+      "id": "cls_productive",
+      "name": "Productive",
+      "colorHex": "#639C80",
+      "icon": "work",
+      "category": "PRODUCTIVE",
+      "defaultTimer": "POMODORO",
+      "enabled": true,
+      "countsForStreak": true,
+      "isSystem": false,
+      "sortOrder": 0,
+      "createdAt": 0,
+      "updatedAt": 0
+    },
+    {
+      "id": "cls_break",
+      "name": "Break",
+      "colorHex": "#D7B363",
+      "icon": "coffee",
+      "category": "BREAK",
+      "defaultTimer": "COUNTDOWN",
+      "enabled": true,
+      "countsForStreak": false,
+      "isSystem": true,
+      "sortOrder": 1,
+      "createdAt": 0,
+      "updatedAt": 0
+    },
+    {
+      "id": "cls_idle",
+      "name": "Idle",
+      "colorHex": "#D18A80",
+      "icon": "idle",
+      "category": "IDLE",
+      "defaultTimer": "STOPWATCH",
+      "enabled": true,
+      "countsForStreak": false,
+      "isSystem": true,
+      "sortOrder": 6,
+      "createdAt": 0,
+      "updatedAt": 0
+    }
+  ],
+  "tasks": [
+    {
+      "id": "7a1f2e3d-0000-4000-8000-000000000010",
+      "name": "Write report",
+      "description": "",
+      "date": "2026-03-02",
+      "classificationId": "cls_productive",
+      "scheduleType": "FLEXIBLE",
+      "plannedStartMin": 480,
+      "plannedEndMin": 540,
+      "durationMin": 60,
+      "timerType": "POMODORO",
+      "notify": true,
+      "sortOrder": 1,
+      "locked": false,
+      "countsForStreak": true,
+      "status": "COMPLETED",
+      "actualStartAt": 1772467800000,
+      "actualEndAt": 1772471100000,
+      "focusMs": 3000000,
+      "notes": "",
+      "autoResumeAfterBreak": false,
+      "deleted": false,
+      "createdAt": 1772463600000,
+      "updatedAt": 1772471100000
+    }
+  ],
+  "taskChecklists": [
+    {
+      "id": "c0000000-0000-4000-8000-000000000001",
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010",
+      "text": "Outline",
+      "done": true,
+      "sortOrder": 0
+    }
+  ],
+  "taskStatusHistory": [
+    {
+      "id": "h1",
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010",
+      "toStatus": "PENDING",
+      "at": 1772463600000,
+      "note": "Created"
+    },
+    {
+      "id": "h2",
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010",
+      "fromStatus": "PENDING",
+      "toStatus": "IN_PROGRESS",
+      "at": 1772467800000,
+      "note": "Started"
+    },
+    {
+      "id": "h3",
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010",
+      "fromStatus": "IN_PROGRESS",
+      "toStatus": "COMPLETED",
+      "at": 1772471100000,
+      "note": "completed"
+    }
+  ],
+  "recurringRules": [
+    {
+      "id": "r1",
+      "type": "WEEKDAYS",
+      "daysOfWeekMask": 0,
+      "intervalDays": 1,
+      "startDate": "2026-03-02",
+      "name": "Read 30 min",
+      "description": "",
+      "classificationId": "cls_productive",
+      "scheduleType": "FLEXIBLE",
+      "durationMin": 30,
+      "timerType": "COUNTDOWN",
+      "notify": true,
+      "countsForStreak": true,
+      "active": true,
+      "createdAt": 1772467200000,
+      "updatedAt": 1772467200000
+    }
+  ],
+  "dailySchedules": [
+    {
+      "date": "2026-03-02",
+      "taskIds": [
+        "7a1f2e3d-0000-4000-8000-000000000010"
+      ]
+    }
+  ],
+  "dailyTemplates": [
+    {
+      "template": {
+        "id": "tpl1",
+        "name": "Productive Day + Gym",
+        "colorHex": "#568B75",
+        "icon": "calendar",
+        "weekdayMask": 5,
+        "dayStartMin": 420,
+        "dayEndMin": 1320,
+        "priority": 0,
+        "deleted": false,
+        "createdAt": 0,
+        "updatedAt": 0
+      },
+      "tasks": [
+        {
+          "id": "tt1",
+          "templateId": "tpl1",
+          "name": "Gym",
+          "classificationId": "cls_gym",
+          "scheduleType": "FIXED",
+          "startMin": 420,
+          "durationMin": 60,
+          "timerType": "WORKOUT",
+          "sortOrder": 0,
+          "notify": true,
+          "countsForStreak": true
+        },
+        {
+          "id": "tt2",
+          "templateId": "tpl1",
+          "name": "Lunch",
+          "classificationId": "cls_break",
+          "scheduleType": "FIXED",
+          "startMin": 780,
+          "durationMin": 60,
+          "timerType": "COUNTDOWN",
+          "sortOrder": 1,
+          "breakType": "LUNCH",
+          "notify": true,
+          "countsForStreak": false
+        }
+      ]
+    }
+  ],
+  "daySessions": [
+    {
+      "id": "d1b2c3d4-0000-4000-8000-000000000001",
+      "date": "2026-03-02",
+      "state": "ENDED",
+      "plannedStartMin": 420,
+      "plannedEndMin": 1320,
+      "actualStartAt": 1772467200000,
+      "actualEndAt": 1772471400000,
+      "createdAt": 1772467200000,
+      "updatedAt": 1772471400000
+    }
+  ],
+  "activeTimerState": {
+    "id": 1,
+    "version": 12,
+    "mode": "NONE",
+    "timerType": "STOPWATCH",
+    "phase": "RUNNING",
+    "phaseStartedAt": 0,
+    "phasePlannedMs": 0,
+    "phaseAccumMs": 0,
+    "paused": false,
+    "completedFocusCount": 0,
+    "taskPlannedMs": 0,
+    "taskStartedAt": 0,
+    "phaseAlerted": false,
+    "pausedByDay": false,
+    "savedAccumMs": 0,
+    "savedPlannedMs": 0,
+    "updatedAt": 1772471100000
+  },
+  "taskExecutionHistory": [
+    {
+      "id": "e1e1e1e1-0000-4000-8000-000000000020",
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010",
+      "daySessionId": "d1b2c3d4-0000-4000-8000-000000000001",
+      "startedAt": 1772467800000,
+      "endedAt": 1772471100000,
+      "endReason": "completed",
+      "focusMs": 3000000,
+      "breakMs": 300000,
+      "idleMs": 0,
+      "overtimeMs": 0
+    }
+  ],
+  "pomodoroSessions": [
+    {
+      "id": "p1",
+      "executionId": "e1e1e1e1-0000-4000-8000-000000000020",
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010",
+      "seq": 1,
+      "startedAt": 1772467800000,
+      "endedAt": 1772469300000,
+      "plannedMs": 1500000,
+      "actualMs": 1500000,
+      "completed": true,
+      "interrupted": false
+    },
+    {
+      "id": "p2",
+      "executionId": "e1e1e1e1-0000-4000-8000-000000000020",
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010",
+      "seq": 2,
+      "startedAt": 1772469600000,
+      "endedAt": 1772471100000,
+      "plannedMs": 1500000,
+      "actualMs": 1500000,
+      "completed": true,
+      "interrupted": false
+    }
+  ],
+  "timeIntervals": [
+    {
+      "id": "i1",
+      "daySessionId": "d1b2c3d4-0000-4000-8000-000000000001",
+      "date": "2026-03-02",
+      "startAt": 1772467200000,
+      "endAt": 1772467800000,
+      "classificationId": "cls_idle",
+      "kind": "IDLE",
+      "note": "",
+      "createdAt": 1772467200000
+    },
+    {
+      "id": "i2",
+      "daySessionId": "d1b2c3d4-0000-4000-8000-000000000001",
+      "date": "2026-03-02",
+      "startAt": 1772467800000,
+      "endAt": 1772469300000,
+      "classificationId": "cls_productive",
+      "kind": "FOCUS",
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010",
+      "executionId": "e1e1e1e1-0000-4000-8000-000000000020",
+      "note": "",
+      "createdAt": 1772467800000
+    },
+    {
+      "id": "i3",
+      "daySessionId": "d1b2c3d4-0000-4000-8000-000000000001",
+      "date": "2026-03-02",
+      "startAt": 1772469300000,
+      "endAt": 1772469600000,
+      "classificationId": "cls_break",
+      "kind": "TASK_BREAK",
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010",
+      "executionId": "e1e1e1e1-0000-4000-8000-000000000020",
+      "breakSessionId": "b1",
+      "note": "",
+      "createdAt": 1772469300000
+    },
+    {
+      "id": "i4",
+      "daySessionId": "d1b2c3d4-0000-4000-8000-000000000001",
+      "date": "2026-03-02",
+      "startAt": 1772469600000,
+      "endAt": 1772471100000,
+      "classificationId": "cls_productive",
+      "kind": "FOCUS",
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010",
+      "executionId": "e1e1e1e1-0000-4000-8000-000000000020",
+      "note": "",
+      "createdAt": 1772469600000
+    },
+    {
+      "id": "i5",
+      "daySessionId": "d1b2c3d4-0000-4000-8000-000000000001",
+      "date": "2026-03-02",
+      "startAt": 1772471100000,
+      "endAt": 1772471400000,
+      "classificationId": "cls_idle",
+      "kind": "IDLE",
+      "note": "",
+      "createdAt": 1772471100000
+    }
+  ],
+  "breakSessions": [
+    {
+      "id": "b1",
+      "daySessionId": "d1b2c3d4-0000-4000-8000-000000000001",
+      "executionId": "e1e1e1e1-0000-4000-8000-000000000020",
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010",
+      "breakType": "SHORT_POMODORO",
+      "name": "Short break",
+      "plannedMs": 300000,
+      "startedAt": 1772469300000,
+      "endedAt": 1772469600000,
+      "actualMs": 300000,
+      "notify": true,
+      "autoResume": false
+    }
+  ],
+  "idleRecords": [
+    {
+      "id": "i1",
+      "daySessionId": "d1b2c3d4-0000-4000-8000-000000000001",
+      "date": "2026-03-02",
+      "startAt": 1772467200000,
+      "endAt": 1772467800000,
+      "classificationId": "cls_idle",
+      "kind": "IDLE",
+      "note": "",
+      "createdAt": 1772467200000
+    },
+    {
+      "id": "i5",
+      "daySessionId": "d1b2c3d4-0000-4000-8000-000000000001",
+      "date": "2026-03-02",
+      "startAt": 1772471100000,
+      "endAt": 1772471400000,
+      "classificationId": "cls_idle",
+      "kind": "IDLE",
+      "note": "",
+      "createdAt": 1772471100000
+    }
+  ],
+  "timeCorrections": [],
+  "gymTemplates": [
+    {
+      "id": "w1",
+      "name": "Legs and Core",
+      "weekdayMask": 4,
+      "colorHex": "#789CC9",
+      "plannedMin": 60,
+      "restBetweenSetsSec": 90,
+      "restBetweenExercisesSec": 120,
+      "deleted": false,
+      "createdAt": 0,
+      "updatedAt": 0
+    }
+  ],
+  "gymExercises": [
+    {
+      "id": "we1",
+      "templateId": "w1",
+      "name": "Squat",
+      "sets": 4,
+      "reps": 8,
+      "weight": 60.0,
+      "notes": "",
+      "sortOrder": 0
+    }
+  ],
+  "workoutSessions": [],
+  "exerciseHistory": [],
+  "streaks": [
+    {
+      "streakKey": "DAILY_COMPLETION",
+      "current": 1,
+      "longest": 1,
+      "totalSuccess": 1,
+      "missed": 0,
+      "restDays": 0,
+      "lastDate": "2026-03-02",
+      "updatedAt": 1772471400000
+    }
+  ],
+  "streakHistory": [
+    {
+      "id": "s1",
+      "streakKey": "DAILY_COMPLETION",
+      "date": "2026-03-02",
+      "success": true,
+      "rest": false,
+      "value": 0,
+      "computedAt": 1772471400000
+    }
+  ],
+  "notificationPreferences": {
+    "master": true,
+    "sound": true,
+    "vibrate": true,
+    "leadMin": 5,
+    "snoozeMin": 10,
+    "idleThresholdMin": 15,
+    "quietHours": false
+  },
+  "notificationHistory": [
+    {
+      "id": "n1",
+      "event": "pomodoro_done",
+      "title": "Focus session 1 done",
+      "text": "Write report: time for a short break.",
+      "at": 1772469300000,
+      "taskId": "7a1f2e3d-0000-4000-8000-000000000010"
+    }
+  ],
+  "dailySummaries": [
+    {
+      "date": "2026-03-02",
+      "daySessionId": "d1b2c3d4-0000-4000-8000-000000000001",
+      "totalTrackedMs": 4200000,
+      "excludedMs": 0,
+      "productiveMs": 3000000,
+      "breakMs": 300000,
+      "gymMs": 0,
+      "entertainmentMs": 0,
+      "personalMs": 0,
+      "routineMs": 0,
+      "otherMs": 0,
+      "idleMs": 900000,
+      "overtimeMs": 0,
+      "completed": 1,
+      "pending": 0,
+      "missed": 0,
+      "skipped": 0,
+      "eligible": 1,
+      "pomodoros": 2,
+      "longestFocusMs": 1500000,
+      "computedAt": 1772471400000
+    }
+  ]
+}
