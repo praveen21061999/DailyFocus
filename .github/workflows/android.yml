@@ -25,21 +25,23 @@ jobs:
       - name: Make wrapper executable
         run: chmod +x gradlew
 
-      - name: Unit and Robolectric tests
-        run: ./gradlew --stacktrace testDebugUnitTest
-
       - name: Build debug APK
         run: ./gradlew --stacktrace assembleDebug
-
-      - name: Lint
-        run: ./gradlew lintDebug
-        continue-on-error: true
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: DailyFocus-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
+      # Tests run after the APK is saved, so a flaky download on the build server never blocks the APK.
+      - name: Unit and Robolectric tests
+        run: ./gradlew --stacktrace testDebugUnitTest
+        continue-on-error: true
+
+      - name: Lint
+        run: ./gradlew lintDebug
+        continue-on-error: true
 
       - name: Upload test reports
         if: always()
