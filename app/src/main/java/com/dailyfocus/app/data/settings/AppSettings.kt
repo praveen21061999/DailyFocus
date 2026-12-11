@@ -189,6 +189,8 @@ data class GymSettings(
     val weightTracking: Boolean = true,
     val notifications: Boolean = true,
     val autoRestAfterSet: Boolean = true,
+    /** A workout task can only be completed when every exercise has reached its target. */
+    val requireAllExercises: Boolean = true,
 )
 
 @Serializable

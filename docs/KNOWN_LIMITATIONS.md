@@ -39,3 +39,8 @@
 - Alerts (Pomodoro done, break over, upcoming task, idle, end day...) are normal notifications, so any watch that mirrors phone notifications shows them. Buttons appear on Wear OS / Galaxy Watch; most fitness bands show text only.
 - Watches skip ongoing notifications, so the running timer is mirrored as a second quiet card ("Smartwatch timer card" channel). It shows the task, phase and end *clock time* (watches can't run a live countdown from a phone notification). It is reposted only on start, pause, resume, phase change or extend. Turn it off in Settings → Notifications → Show timer on smartwatch.
 - The watch's own companion app (Mi Fitness, Zepp, Galaxy Wearable, NoiseFit...) must have Kairo enabled for notifications.
+
+## Exercise targets (v6, database v3)
+- Each exercise is measured by reps (sets × reps), time (rounds × duration) or distance (km). Progress is logged per exercise; a workout task completes only when every exercise reaches its target (Settings → Gym → "Finish only when all exercises are done").
+- "Stop (not completed)" ends a workout as Skipped. Distance is entered manually: the app does not use GPS or step sensors (no location permission).
+- Database migration 2 → 3 adds columns only; existing workouts are kept and old completed exercises count as fully done.

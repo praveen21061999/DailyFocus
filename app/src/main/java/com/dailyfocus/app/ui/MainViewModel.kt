@@ -169,7 +169,8 @@ class MainViewModel @Inject constructor(
     fun extend(min: Int) = run { engine.extend(min, timer.value.executionId) }
     fun restartInterval() = run { engine.restartInterval() }
     fun continueFocus() = run { engine.continueFocus() }
-    fun completeSet() = run { engine.completeSet() }
+    fun completeSet(reps: Int? = null) = run { engine.completeSet(reps) }
+    fun logExercise(id: String, reps: Int? = null, sec: Int? = null, km: Double? = null) = run { engine.logExercise(id, reps, sec, km) }
     fun startRest(sec: Int? = null) = run { engine.startRest(sec) }
     fun completeExercise(id: String) = run { engine.completeExercise(id) }
 
@@ -204,4 +205,5 @@ class MainViewModel @Inject constructor(
     }
 
     fun testNotification() = viewModelScope.launch { notifier.test(settingsStore.current()) }
+    fun testWatch() = viewModelScope.launch { notifier.testWatch(settingsStore.current()) }
 }

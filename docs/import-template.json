@@ -1,0 +1,219 @@
+{
+  "_readme": [
+    "Kairo import template. Edit the values, keep the structure, then Settings > Backup > Import > choose this file > Merge.",
+    "Keys that start with _ are notes and are ignored by the app. You can delete any section you don't need.",
+    "Every id must be unique. Reuse an id only to point at something (for example a task's classificationId).",
+    "Times are minutes after midnight: 6:30 AM = 390, 9:00 AM = 540, 1:00 PM = 780, 6:00 PM = 1080, 10:00 PM = 1320.",
+    "Durations are minutes. Dates are yyyy-MM-dd.",
+    "Days (weekdayMask / daysOfWeekMask): add up Mon=1 Tue=2 Wed=4 Thu=8 Fri=16 Sat=32 Sun=64. Mon-Fri = 31, Sat+Sun = 96, every day = 127.",
+    "Built-in type ids: cls_productive, cls_break, cls_gym, cls_entertainment, cls_personal, cls_routine.",
+    "category: PRODUCTIVE, BREAK, GYM, ENTERTAINMENT, PERSONAL, ROUTINE, OTHER",
+    "timerType / defaultTimer: POMODORO, COUNTDOWN, STOPWATCH, WORKOUT, BREAK",
+    "scheduleType: FIXED (keeps its start time) or FLEXIBLE (placed automatically in free time; leave start empty)",
+    "recurring type: DAILY, WEEKDAYS, WEEKENDS, SELECTED_DAYS (uses daysOfWeekMask), WEEKLY, MONTHLY (uses dayOfMonth), EVERY_N_DAYS (uses intervalDays)",
+    "breakType (only for break tasks): SHORT_POMODORO, LONG_POMODORO, MEAL, BREAKFAST, LUNCH, DINNER, RECOVERY, TRANSITION, GYM_REST, CUSTOM",
+    "icon: work, book, school, coffee, gym, movie, music, person, routine, laptop, walk, home, pause, circle"
+  ],
+
+  "schemaVersion": "1.0",
+  "applicationName": "Kairo",
+  "exportedAt": "2026-12-11T06:00:00Z",
+  "exportType": "template",
+
+  "classifications": [
+    {
+      "id": "cls_study",
+      "name": "Study",
+      "colorHex": "#5B8DEF",
+      "icon": "school",
+      "category": "PRODUCTIVE",
+      "defaultTimer": "POMODORO",
+      "enabled": true,
+      "countsForStreak": true,
+      "sortOrder": 10
+    },
+    {
+      "id": "cls_reading",
+      "name": "Reading",
+      "colorHex": "#9B7BD4",
+      "icon": "book",
+      "category": "PERSONAL",
+      "defaultTimer": "COUNTDOWN",
+      "enabled": true,
+      "countsForStreak": false,
+      "sortOrder": 11
+    }
+  ],
+
+  "tasks": [
+    {
+      "_note": "FIXED task at 9:00 AM for 2 hours. plannedEndMin = start + duration.",
+      "id": "task_2026_12_11_deepwork",
+      "name": "Deep work: project report",
+      "description": "Finish section 2 and charts",
+      "date": "2026-12-11",
+      "classificationId": "cls_productive",
+      "scheduleType": "FIXED",
+      "plannedStartMin": 540,
+      "plannedEndMin": 660,
+      "durationMin": 120,
+      "timerType": "POMODORO",
+      "notify": true,
+      "reminderLeadMin": 5,
+      "sortOrder": 1
+    },
+    {
+      "_note": "Lunch break at 1:00 PM.",
+      "id": "task_2026_12_11_lunch",
+      "name": "Lunch",
+      "date": "2026-12-11",
+      "classificationId": "cls_break",
+      "scheduleType": "FIXED",
+      "plannedStartMin": 780,
+      "plannedEndMin": 825,
+      "durationMin": 45,
+      "timerType": "BREAK",
+      "breakType": "LUNCH",
+      "countsForStreak": false,
+      "sortOrder": 2
+    },
+    {
+      "_note": "FLEXIBLE task: no start time, the app places it in the next free slot.",
+      "id": "task_2026_12_11_study",
+      "name": "Study: Kotlin coroutines",
+      "date": "2026-12-11",
+      "classificationId": "cls_study",
+      "scheduleType": "FLEXIBLE",
+      "durationMin": 50,
+      "timerType": "POMODORO",
+      "sortOrder": 3
+    },
+    {
+      "id": "task_2026_12_12_reading",
+      "name": "Read 20 pages",
+      "date": "2026-12-12",
+      "classificationId": "cls_reading",
+      "scheduleType": "FIXED",
+      "plannedStartMin": 1260,
+      "plannedEndMin": 1290,
+      "durationMin": 30,
+      "timerType": "COUNTDOWN",
+      "sortOrder": 1
+    }
+  ],
+
+  "taskChecklists": [
+    { "id": "chk_1", "taskId": "task_2026_12_11_deepwork", "text": "Outline section 2", "done": false, "sortOrder": 0 },
+    { "id": "chk_2", "taskId": "task_2026_12_11_deepwork", "text": "Make the charts", "done": false, "sortOrder": 1 }
+  ],
+
+  "recurringRules": [
+    {
+      "_note": "Every weekday at 7:00 AM, 30 min. Tasks are created automatically each day.",
+      "id": "rule_morning_plan",
+      "type": "WEEKDAYS",
+      "startDate": "2026-12-11",
+      "name": "Plan the day",
+      "classificationId": "cls_routine",
+      "scheduleType": "FIXED",
+      "startMin": 420,
+      "durationMin": 30,
+      "timerType": "COUNTDOWN",
+      "active": true
+    },
+    {
+      "_note": "Mon, Wed, Fri (1 + 4 + 16 = 21) at 6:00 PM.",
+      "id": "rule_gym_mwf",
+      "type": "SELECTED_DAYS",
+      "daysOfWeekMask": 21,
+      "startDate": "2026-12-11",
+      "name": "Gym: Push day",
+      "classificationId": "cls_gym",
+      "scheduleType": "FIXED",
+      "startMin": 1080,
+      "durationMin": 60,
+      "timerType": "WORKOUT",
+      "workoutTemplateId": "gym_push",
+      "active": true
+    },
+    {
+      "_note": "Every 3 days, flexible.",
+      "id": "rule_review",
+      "type": "EVERY_N_DAYS",
+      "intervalDays": 3,
+      "startDate": "2026-12-11",
+      "name": "Review notes",
+      "classificationId": "cls_study",
+      "scheduleType": "FLEXIBLE",
+      "durationMin": 25,
+      "timerType": "POMODORO",
+      "active": true
+    }
+  ],
+
+  "dailyTemplates": [
+    {
+      "template": {
+        "_note": "Loads automatically on Start Day for Mon-Fri (31).",
+        "id": "tpl_workday",
+        "name": "Productive workday",
+        "colorHex": "#5B8DEF",
+        "icon": "work",
+        "weekdayMask": 31,
+        "dayStartMin": 480,
+        "dayEndMin": 1260,
+        "priority": 0
+      },
+      "tasks": [
+        { "id": "tt_wd_1", "templateId": "tpl_workday", "name": "Email & planning", "classificationId": "cls_productive", "scheduleType": "FIXED", "startMin": 480, "durationMin": 30, "timerType": "COUNTDOWN", "sortOrder": 0 },
+        { "id": "tt_wd_2", "templateId": "tpl_workday", "name": "Deep work block", "classificationId": "cls_productive", "scheduleType": "FIXED", "startMin": 540, "durationMin": 150, "timerType": "POMODORO", "sortOrder": 1 },
+        { "id": "tt_wd_3", "templateId": "tpl_workday", "name": "Lunch", "classificationId": "cls_break", "scheduleType": "FIXED", "startMin": 780, "durationMin": 45, "timerType": "BREAK", "breakType": "LUNCH", "countsForStreak": false, "sortOrder": 2 },
+        { "id": "tt_wd_4", "templateId": "tpl_workday", "name": "Meetings / calls", "classificationId": "cls_productive", "scheduleType": "FLEXIBLE", "durationMin": 60, "timerType": "STOPWATCH", "sortOrder": 3 },
+        { "id": "tt_wd_5", "templateId": "tpl_workday", "name": "Gym", "classificationId": "cls_gym", "scheduleType": "FIXED", "startMin": 1080, "durationMin": 60, "timerType": "WORKOUT", "workoutTemplateId": "gym_push", "sortOrder": 4 }
+      ]
+    },
+    {
+      "template": {
+        "_note": "Weekend (Sat + Sun = 96).",
+        "id": "tpl_weekend",
+        "name": "Easy weekend",
+        "colorHex": "#4CC38A",
+        "icon": "person",
+        "weekdayMask": 96,
+        "dayStartMin": 540,
+        "dayEndMin": 1320,
+        "priority": 1
+      },
+      "tasks": [
+        { "id": "tt_we_1", "templateId": "tpl_weekend", "name": "Reading", "classificationId": "cls_reading", "scheduleType": "FIXED", "startMin": 600, "durationMin": 45, "timerType": "COUNTDOWN", "sortOrder": 0 },
+        { "id": "tt_we_2", "templateId": "tpl_weekend", "name": "Side project", "classificationId": "cls_study", "scheduleType": "FLEXIBLE", "durationMin": 90, "timerType": "POMODORO", "sortOrder": 1 },
+        { "id": "tt_we_3", "templateId": "tpl_weekend", "name": "Movie", "classificationId": "cls_entertainment", "scheduleType": "FIXED", "startMin": 1200, "durationMin": 120, "timerType": "STOPWATCH", "countsForStreak": false, "sortOrder": 2 }
+      ]
+    }
+  ],
+
+  "gymTemplates": [
+    {
+      "id": "gym_push",
+      "name": "Push day",
+      "weekdayMask": 21,
+      "colorHex": "#789CC9",
+      "plannedMin": 60,
+      "restBetweenSetsSec": 90,
+      "restBetweenExercisesSec": 120
+    }
+  ],
+
+  "gymExercises": [
+    { "id": "ex_push_1", "templateId": "gym_push", "name": "Bench press", "sets": 4, "reps": 8, "weight": 50.0, "sortOrder": 0 },
+    { "id": "ex_push_2", "templateId": "gym_push", "name": "Shoulder press", "sets": 3, "reps": 10, "weight": 20.0, "sortOrder": 1 },
+    { "id": "ex_push_3", "templateId": "gym_push", "name": "Push-ups", "sets": 3, "reps": 15, "sortOrder": 2 },
+    { "id": "ex_push_4", "templateId": "gym_push", "name": "Plank", "sets": 3, "reps": 1, "durationSec": 60, "restBetweenSetsSec": 45, "sortOrder": 3 }
+  ],
+
+  "habits": [
+    { "id": "habit_water", "name": "Drink water", "icon": "coffee", "colorHex": "#5B8DEF", "targetPerDay": 8, "weekdayMask": 127, "sortOrder": 0 },
+    { "id": "habit_meditate", "name": "Meditate 10 min", "icon": "person", "colorHex": "#9B7BD4", "targetPerDay": 1, "weekdayMask": 127, "sortOrder": 1 },
+    { "id": "habit_walk", "name": "Evening walk", "icon": "routine", "colorHex": "#4CC38A", "targetPerDay": 1, "weekdayMask": 31, "sortOrder": 2 }
+  ]
+}

@@ -266,3 +266,27 @@ class SettingsAndColorTest {
         assertFalse(ColorUtils.meetsAA(ColorUtils.parse("#E0E7E3")!!, white))
     }
 }
+
+
+class ExerciseProgressTest {
+    private fun ex(target: ExerciseTarget, sets: Int = 3, reps: Int = 10, sec: Int = 0, km: Double = 0.0) =
+        ExerciseExecution(sessionId = "s", exerciseId = null, name = "e", setsPlanned = sets, reps = reps, target = target, targetSec = sec, targetKm = km)
+
+    @Test fun repsCountSetsAndCompletion() {
+        var e = ex(ExerciseTarget.REPS)
+        e = ExerciseProgress.addSet(e); e = ExerciseProgress.addSet(e, reps = 8)
+        assertEquals(18, e.repsDone); assertEquals(1, e.setsDone); assertFalse(e.completed)
+        e = ExerciseProgress.withProgress(e, reps = 30)
+        assertEquals(3, e.setsDone); assertTrue(e.completed)
+    }
+
+    @Test fun timeAndDistance() {
+        val t = ExerciseProgress.withProgress(ex(ExerciseTarget.TIME, sets = 2, sec = 60), sec = 119)
+        assertFalse(t.completed); assertEquals(1, t.setsDone)
+        assertTrue(ExerciseProgress.withProgress(t, sec = 120).completed)
+        val d = ExerciseProgress.withProgress(ex(ExerciseTarget.DISTANCE, sets = 1, km = 2.5), km = 2.499)
+        assertTrue(d.completed) // rounded to 2.50
+        assertFalse(ExerciseProgress.withProgress(d, km = 2.4).completed)
+        assertEquals("2.4 / 2.5 km", ExerciseProgress.label(ExerciseProgress.withProgress(d, km = 2.4)))
+    }
+}

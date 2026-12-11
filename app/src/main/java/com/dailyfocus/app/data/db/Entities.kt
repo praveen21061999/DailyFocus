@@ -48,6 +48,9 @@ enum class TimerMode { NONE, TASK, BREAK, WORKOUT }
 enum class Phase { FOCUS, SHORT_BREAK, LONG_BREAK, RUNNING, BREAK, WORKOUT, WORKOUT_REST }
 
 @Serializable
+/** What an exercise is measured by: reps per set, time per set, or a total distance. */
+enum class ExerciseTarget { REPS, TIME, DISTANCE }
+
 enum class StreakType { DAILY_COMPLETION, PRODUCTIVE_TIME, POMODORO, GYM, TASK }
 
 // ---------------------------------------------------------------- classification
@@ -407,6 +410,9 @@ data class WorkoutExercise(
     val restAfterSec: Int? = null,
     val notes: String = "",
     val sortOrder: Int = 0,
+    val target: ExerciseTarget = ExerciseTarget.REPS,
+    /** Total distance to cover, for [ExerciseTarget.DISTANCE]. */
+    val distanceKm: Double? = null,
 )
 
 @Serializable
@@ -446,6 +452,15 @@ data class ExerciseExecution(
     val completed: Boolean = false,
     val notes: String = "",
     val sortOrder: Int = 0,
+    val target: ExerciseTarget = ExerciseTarget.REPS,
+    /** Seconds per set for TIME exercises. */
+    val targetSec: Int = 0,
+    /** Total km for DISTANCE exercises. */
+    val targetKm: Double = 0.0,
+    /** Logged progress: total reps, total seconds and total km actually done. */
+    val repsDone: Int = 0,
+    val secDone: Int = 0,
+    val kmDone: Double = 0.0,
 )
 
 // ---------------------------------------------------------------- streaks, notifications, summaries

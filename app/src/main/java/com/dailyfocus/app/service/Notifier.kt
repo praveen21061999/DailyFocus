@@ -29,7 +29,8 @@ object Channels {
     const val FOCUS = "df_focus"
     const val GYM = "df_gym"
     const val IDLE = "df_idle"
-    const val WATCH = "df_watch"
+    const val WATCH = "df_watch_v2"
+    const val WATCH_OLD = "df_watch"
 }
 
 object NotificationIds {
@@ -69,11 +70,18 @@ class Notifier(
                     description = "Untracked time alerts"
                 },
                 NotificationChannel(Channels.WATCH, "Smartwatch timer card", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "A quiet copy of the running timer that smartwatches can show (watches skip ongoing notifications)"
-                    setSound(null, null); enableVibration(false); setShowBadge(false)
+                    // Many band/watch apps skip notifications that don't alert, so this one buzzes briefly (no sound).
+                    description = "Copy of the running timer for smartwatches (watches skip ongoing notifications)"
+                    setSound(null, null); enableVibration(true); vibrationPattern = longArrayOf(0, 180); setShowBadge(false)
                 },
             ),
         )
+    }
+
+    /** Removes channels replaced by newer versions (channel importance can't change after creation). */
+    fun cleanupChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        runCatching { context.getSystemService(NotificationManager::class.java).deleteNotificationChannel(Channels.WATCH_OLD) }
     }
 
     fun canPost(): Boolean {
@@ -240,14 +248,14 @@ class Notifier(
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setSilent(!n.vibrate)
+            .setSilent(false)
             .setOnlyAlertOnce(false)
             .setAutoCancel(false)
             .setLocalOnly(false)
             .setShowWhen(true).setWhen(now)
             .setVisibility(if (n.lockScreenDetails) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(openApp("focus", 2))
-        if (n.vibrate) b.setVibrate(longArrayOf(0, 180))
+        b.setVibrate(longArrayOf(0, 180))
         actions.forEach { b.addAction(it) }
         b.extend(NotificationCompat.WearableExtender().addActions(actions))
         if (canPost()) runCatching { manager.notify(NotificationIds.WATCH, b.build()) }
@@ -330,6 +338,28 @@ class Notifier(
         NotificationEvents.END_DAY -> listOf(action(ActionReceiver.OPEN_END_DAY, "End Day", ex, id), action(ActionReceiver.DISMISS, "Continue", ex, id))
         NotificationEvents.STREAK -> listOf(action(ActionReceiver.OPEN_DASHBOARD, "View dashboard", ex, id), action(ActionReceiver.DISMISS, "Dismiss", ex, id))
         else -> emptyList()
+    }
+
+    /**
+     * Posts an alerting notification shaped like a phone message (HIGH importance, sound + vibration,
+     * message category, not ongoing, not grouped) so the user can check that the watch app forwards Kairo.
+     */
+    suspend fun testWatch(cfg: AppSettings) {
+        val title = "${cfg.profile.appName}: watch test"
+        val text = "If this shows on your watch, Kairo alerts and the timer card will too."
+        if (canPost()) {
+            val ex = mapOf<String, String?>()
+            val ok = action(ActionReceiver.DISMISS, "OK", ex, NotificationIds.forEvent("watch_test"))
+            val n = NotificationCompat.Builder(context, Channels.REMINDERS)
+                .setSmallIcon(R.drawable.ic_notification).setContentTitle(title).setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setDefaults(Notification.DEFAULT_ALL).setAutoCancel(true).setLocalOnly(false)
+                .addAction(ok).extend(NotificationCompat.WearableExtender().addAction(ok))
+                .build()
+            runCatching { manager.notify(NotificationIds.forEvent("watch_test"), n) }
+        }
+        db.notificationRecords().insert(NotificationRecord(event = "test", title = title, text = text, at = time.now()))
     }
 
     suspend fun test(cfg: AppSettings) {

@@ -234,6 +234,7 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
             Stepper("Rest between sets", g.restBetweenSetsSec, { v -> gy { it.copy(restBetweenSetsSec = v) } }, step = 15, min = 0, max = 600, suffix = " s")
             Stepper("Rest between exercises", g.restBetweenExercisesSec, { v -> gy { it.copy(restBetweenExercisesSec = v) } }, step = 15, min = 0, max = 900, suffix = " s")
             SwitchRow("Start rest automatically after a set", g.autoRestAfterSet, { v -> gy { it.copy(autoRestAfterSet = v) } })
+            SwitchRow("Finish only when all exercises are done", g.requireAllExercises, { v -> gy { it.copy(requireAllExercises = v) } }, "Every exercise must reach its reps, time or distance before the workout can be completed")
             SwitchRow("Exercise checklist", g.checklist, { v -> gy { it.copy(checklist = v) } })
             SwitchRow("Weight tracking", g.weightTracking, { v -> gy { it.copy(weightTracking = v) } })
             SwitchRow("Gym notifications", g.notifications, { v -> u { it.copy(gym = it.gym.copy(notifications = v), notifications = it.notifications.copy(events = it.notifications.events + mapOf(NotificationEvents.GYM_REMINDER to v, NotificationEvents.GYM_REST_DONE to v))) } })
@@ -266,7 +267,14 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
             SwitchRow("Persistent timer notification", n.persistentTimer, { v -> nt { it.copy(persistentTimer = v) } })
             SwitchRow(
                 "Show timer on smartwatch", n.watchCard, { v -> nt { it.copy(watchCard = v) } },
-                description = "Watches don't show the ongoing timer, so Kairo sends a quiet copy with the task, end time and Pause / Complete buttons. Alerts always reach the watch.",
+                description = "Watches don't show the ongoing timer, so Kairo sends a copy with the task, end time and Pause / Complete buttons (short buzz, no sound).",
+            )
+            OutlinedButton(onClick = { vm.testWatch() }) { Text("Send test to watch", maxLines = 1, softWrap = false) }
+            Text(
+                "Nothing on the watch? In your watch's phone app (Noise, boAt, Fire-Boltt, Mi Fitness, Zepp, Galaxy Wearable…) open App notifications and turn on Kairo. " +
+                    "Many bands only forward when the phone screen is off, and some have a \"Disable when phone is in use\" switch. " +
+                    "On the phone, the watch app needs Notification access, and battery saver must not stop it.",
+                style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary,
             )
             SwitchRow("Start Day reminder", n.startDayReminder, { v -> nt { it.copy(startDayReminder = v) } })
             SwitchRow("End Day reminder", n.endDayReminder, { v -> nt { it.copy(endDayReminder = v) } })

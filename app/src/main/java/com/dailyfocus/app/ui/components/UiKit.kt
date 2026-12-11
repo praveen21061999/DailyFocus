@@ -196,7 +196,7 @@ fun DurationInput(minutes: Int, onChange: (Int) -> Unit, label: String = "Durati
 
 /** Number box where the unit sits right next to the value ("1 h"), centred, instead of pinned to the far edge. */
 @Composable
-fun NumberUnitField(label: String, value: String, unit: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+fun NumberUnitField(label: String, value: String, unit: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, decimal: Boolean = false) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
@@ -218,7 +218,7 @@ fun NumberUnitField(label: String, value: String, unit: String, onChange: (Strin
                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 ),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = if (decimal) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Number),
                 interactionSource = source,
                 modifier = Modifier.focusRequester(focus).width(IntrinsicSize.Min).widthIn(min = 16.dp)
                     .semantics { contentDescription = "$label, $value $unit" },

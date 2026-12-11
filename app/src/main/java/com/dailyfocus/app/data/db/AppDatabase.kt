@@ -38,7 +38,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun habits(): HabitDao
 
     companion object {
-        const val VERSION = 2
+        const val VERSION = 3
         const val NAME = "daily_focus.db"
 
         /**
@@ -62,7 +62,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+        /** v2 → v3: exercise targets (reps / time / distance) and logged progress. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `workout_exercises` ADD COLUMN `target` TEXT NOT NULL DEFAULT 'REPS'")
+                db.execSQL("ALTER TABLE `workout_exercises` ADD COLUMN `distanceKm` REAL")
+                db.execSQL("ALTER TABLE `exercise_executions` ADD COLUMN `target` TEXT NOT NULL DEFAULT 'REPS'")
+                db.execSQL("ALTER TABLE `exercise_executions` ADD COLUMN `targetSec` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `exercise_executions` ADD COLUMN `targetKm` REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `exercise_executions` ADD COLUMN `repsDone` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `exercise_executions` ADD COLUMN `secDone` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `exercise_executions` ADD COLUMN `kmDone` REAL NOT NULL DEFAULT 0")
+                // Workouts already finished before this update count as fully done.
+                db.execSQL("UPDATE `exercise_executions` SET `repsDone` = `setsDone` * `reps` WHERE `completed` = 1")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
     }
 }
 

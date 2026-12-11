@@ -382,10 +382,51 @@ class GenerationTest : EngineTestBase() {
         clock.advanceSec(60)
         engine.endBreak()
         assertEquals(Phase.WORKOUT, state().phase)
-        engine.complete()
+        // One of two sets left: finishing is refused until the exercise reaches its target.
+        assertTrue(engine.complete() is OpResult.NotAllowed)
+        assertEquals(TimerMode.WORKOUT, state().mode)
+        engine.completeSet()
+        assertEquals(OpResult.Ok, engine.complete())
+        assertEquals(TaskStatus.COMPLETED, task(t.id).status)
         val b = TimeAccounting.breakdown(intervals(), DefaultClassifications.all(0).associateBy { it.id }, clock.now())
         assertEquals(3 * 60_000L, b.of(ClassCategory.GYM))
         assertEquals(60_000L, b.workoutRestMs)
+    }
+}
+
+class ExerciseTargetTest : EngineTestBase() {
+    @Test fun distanceAndTimeMustBeLoggedBeforeFinishing() = runBlocking {
+        val w = WorkoutTemplate(name = "Cardio")
+        repo.saveWorkoutTemplate(w, listOf(
+            WorkoutExercise(templateId = w.id, name = "Run", sets = 1, target = ExerciseTarget.DISTANCE, distanceKm = 3.0),
+            WorkoutExercise(templateId = w.id, name = "Plank", sets = 2, target = ExerciseTarget.TIME, durationSec = 60),
+        ))
+        engine.startDay()
+        val t = runBlocking { repo.saveTask(TaskEntity(name = "Cardio", date = today, classificationId = SystemClassIds.GYM, timerType = TimerType.WORKOUT, workoutTemplateId = w.id)) }
+        engine.startTask(t.id)
+        val sid = state().workoutSessionId!!
+        val list = db.workouts().getExecutions(sid)
+        val run = list.first { it.name == "Run" }
+        val plank = list.first { it.name == "Plank" }
+        engine.logExercise(run.id, km = 1.5)
+        assertFalse(db.workouts().getExecutions(sid).first { it.id == run.id }.completed)
+        assertTrue(engine.complete() is OpResult.NotAllowed)
+        engine.logExercise(run.id, km = 3.0)
+        engine.logExercise(plank.id, sec = 90)
+        assertTrue(engine.complete() is OpResult.NotAllowed) // 90 s of 120 s
+        engine.logExercise(plank.id, sec = 120)
+        assertEquals(OpResult.Ok, engine.complete())
+        assertEquals(TaskStatus.COMPLETED, task(t.id).status)
+    }
+
+    @Test fun cannotTickUnstartedWorkoutDone() = runBlocking {
+        val w = WorkoutTemplate(name = "Legs")
+        repo.saveWorkoutTemplate(w, listOf(WorkoutExercise(templateId = w.id, name = "Squat", sets = 3, reps = 10)))
+        engine.startDay()
+        val t = runBlocking { repo.saveTask(TaskEntity(name = "Legs", date = today, classificationId = SystemClassIds.GYM, timerType = TimerType.WORKOUT, workoutTemplateId = w.id)) }
+        assertTrue(engine.completeTask(t.id) is OpResult.NotAllowed)
+        settings.update { it.copy(gym = it.gym.copy(requireAllExercises = false)) }
+        assertEquals(OpResult.Ok, engine.completeTask(t.id))
     }
 }
 

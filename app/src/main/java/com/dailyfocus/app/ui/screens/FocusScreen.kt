@@ -1,5 +1,8 @@
 package com.dailyfocus.app.ui.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import com.dailyfocus.app.domain.ExerciseProgress
 import android.app.Activity
 import androidx.compose.ui.text.style.TextOverflow
 import android.view.WindowManager
@@ -188,7 +191,7 @@ fun FocusScreen(vm: MainViewModel, nav: NavHostController) {
     }
     if (confirmComplete) ConfirmDialog(
         title = if (timer.mode == TimerMode.WORKOUT) "Finish workout?" else "Complete task?",
-        text = "The timer stops and the time is saved to history. You can undo completion from the task page.",
+        text = if (timer.mode == TimerMode.WORKOUT) "Every exercise must reach its target. The timer stops and your sets, reps, time and distance are saved." else "The timer stops and the time is saved to history. You can undo completion from the task page.",
         confirm = "Complete", onConfirm = { vm.complete() }, onDismiss = { confirmComplete = false },
     )
 }
@@ -261,6 +264,7 @@ fun TimerControlsRow(vm: MainViewModel, compact: Boolean, showPrimary: Boolean =
                     AssistChip(onClick = { vm.startRest() }, label = { Text("Start rest", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
                 if (timer.mode == TimerMode.WORKOUT && timer.phase == Phase.WORKOUT_REST) AssistChip(onClick = { vm.endBreak() }, label = { Text("Skip rest", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                if (timer.mode == TimerMode.WORKOUT && timer.taskId != null) AssistChip(onClick = { vm.skipTask(timer.taskId!!) }, label = { Text("Stop (not completed)", maxLines = 1, softWrap = false) })
                 if (timer.mode == TimerMode.TASK && timer.taskId != null) {
                     AssistChip(onClick = { vm.skipTask(timer.taskId!!) }, label = { Text("Skip task", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                     AssistChip(onClick = { vm.run { vm.engine.pause(timer.executionId) }; vm.message("Paused. Reschedule the remaining work from the task's page.") }, label = { Text("Reschedule rest", maxLines = 1, overflow = TextOverflow.Ellipsis) })
@@ -270,7 +274,7 @@ fun TimerControlsRow(vm: MainViewModel, compact: Boolean, showPrimary: Boolean =
     }
     if (confirmComplete) ConfirmDialog(
         title = if (timer.mode == TimerMode.WORKOUT) "Finish workout?" else "Complete task?",
-        text = "The timer stops and the time is saved to history. You can undo completion from the task page.",
+        text = if (timer.mode == TimerMode.WORKOUT) "Every exercise must reach its target. The timer stops and your sets, reps, time and distance are saved." else "The timer stops and the time is saved to history. You can undo completion from the task page.",
         confirm = "Complete", onConfirm = { vm.complete() }, onDismiss = { confirmComplete = false },
     )
 }
@@ -282,28 +286,134 @@ private fun WorkoutPanel(vm: MainViewModel, timer: ActiveTimerState) {
     val exercises by remember(id) { vm.db.workouts().observeExecutions(id) }.collectAsStateWithLifecycle(emptyList())
     val t = DF.tokens
     val ws = session ?: return
+    var logging by remember { mutableStateOf<ExerciseExecution?>(null) }
+    val doneCount = exercises.count { it.completed }
     DFCard {
-        SectionTitle("Workout")
-        val cur = exercises.getOrNull(ws.currentExerciseIndex)
-        if (cur != null) {
-            Text("Current: ${cur.name}", style = MaterialTheme.typography.titleMedium)
-            Text("Set ${minOf(ws.currentSet, cur.setsPlanned)} of ${cur.setsPlanned} · ${cur.reps} reps${cur.weight?.let { " · $it kg" } ?: ""} · ${cur.setsPlanned - cur.setsDone} sets left", color = t.textSecondary)
-        } else if (exercises.isNotEmpty()) {
-            Text("All exercises done. Finish the workout when ready.", color = t.success)
-        } else {
-            Text("No exercise list for this workout. Track it as a timed session.", color = t.textSecondary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Workout", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (exercises.isNotEmpty()) Text("$doneCount of ${exercises.size} done", style = MaterialTheme.typography.labelLarge, color = if (doneCount == exercises.size) t.success else MaterialTheme.colorScheme.primary)
         }
-        Spacer(Modifier.height(8.dp))
-        exercises.forEach { e ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = e.completed, onCheckedChange = { if (!e.completed) vm.completeExercise(e.id) })
-                Column(Modifier.weight(1f)) {
-                    Text(e.name, style = MaterialTheme.typography.bodyLarge)
-                    Text("${e.setsDone}/${e.setsPlanned} sets · ${e.reps} reps", style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+        if (exercises.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { exercises.map { ExerciseProgress.fraction(it) }.average().toFloat() },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        val cur = exercises.getOrNull(ws.currentExerciseIndex)?.takeIf { !it.completed } ?: exercises.firstOrNull { !it.completed }
+        when {
+            cur != null -> {
+                Text("Now: ${cur.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(targetText(cur), color = t.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                Text(ExerciseProgress.label(cur), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(6.dp))
+                ChipFlow {
+                    when (cur.target) {
+                        ExerciseTarget.REPS -> AssistChip(onClick = { vm.completeSet() }, label = { Text("Set done · ${cur.reps} reps", maxLines = 1, softWrap = false) }, leadingIcon = { Icon(Icons.Filled.DoneAll, null, Modifier.size(18.dp)) })
+                        ExerciseTarget.TIME -> AssistChip(onClick = { vm.completeSet() }, label = { Text("Round done · ${ExerciseProgress.clock(cur.targetSec)}", maxLines = 1, softWrap = false) }, leadingIcon = { Icon(Icons.Filled.DoneAll, null, Modifier.size(18.dp)) })
+                        ExerciseTarget.DISTANCE -> Unit
+                    }
+                    AssistChip(onClick = { logging = cur }, label = { Text(when (cur.target) { ExerciseTarget.REPS -> "Log reps"; ExerciseTarget.TIME -> "Log time"; ExerciseTarget.DISTANCE -> "Log km" }, maxLines = 1, softWrap = false) }, leadingIcon = { Icon(Icons.Filled.Edit, null, Modifier.size(18.dp)) })
                 }
             }
+            exercises.isNotEmpty() -> Text("All exercises completed. Tap Finish to complete the workout.", color = t.success)
+            else -> Text("No exercise list for this workout. Track it as a timed session.", color = t.textSecondary)
         }
+        if (exercises.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        exercises.forEach { e ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { logging = e }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = e.completed, onCheckedChange = { if (!e.completed) vm.completeExercise(e.id) else logging = e })
+                Column(Modifier.weight(1f)) {
+                    Text(e.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(ExerciseProgress.label(e), style = MaterialTheme.typography.bodySmall, color = if (e.completed) t.success else t.textSecondary)
+                    Spacer(Modifier.height(3.dp))
+                    LinearProgressIndicator(
+                        progress = { ExerciseProgress.fraction(e) },
+                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                        color = if (e.completed) t.success else MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Filled.Edit, "Log ${e.name}", tint = t.textSecondary, modifier = Modifier.size(18.dp))
+            }
+        }
+        if (exercises.isNotEmpty() && doneCount < exercises.size)
+            Text("Finish unlocks when every exercise reaches its target.", style = MaterialTheme.typography.bodySmall, color = t.textSecondary, modifier = Modifier.padding(top = 6.dp))
     }
+    logging?.let { e -> LogExerciseDialog(e, onDismiss = { logging = null }) { r, sec, km -> vm.logExercise(e.id, r, sec, km); logging = null } }
+}
+
+private fun targetText(e: ExerciseExecution): String = when (e.target) {
+    ExerciseTarget.REPS -> "Target: ${e.setsPlanned} × ${e.reps} reps" + (e.weight?.let { " · ${ExerciseProgress.km(it)} kg" } ?: "")
+    ExerciseTarget.TIME -> "Target: " + (if (e.setsPlanned > 1) "${e.setsPlanned} × " else "") + ExerciseProgress.clock(e.targetSec)
+    ExerciseTarget.DISTANCE -> "Target: ${ExerciseProgress.km(e.targetKm)} km"
+}
+
+/** Enter what was actually done (totals). Quick buttons add common amounts. */
+@Composable
+private fun LogExerciseDialog(e: ExerciseExecution, onDismiss: () -> Unit, onSave: (Int?, Int?, Double?) -> Unit) {
+    var reps by remember { mutableStateOf(e.repsDone.toString()) }
+    var min by remember { mutableStateOf((e.secDone / 60).toString()) }
+    var sec by remember { mutableStateOf((e.secDone % 60).toString()) }
+    var km by remember { mutableStateOf(if (e.kmDone > 0) ExerciseProgress.km(e.kmDone) else "") }
+    val goal = ExerciseProgress.goal(e)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(e.name, maxLines = 2) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(targetText(e), color = DF.tokens.textSecondary)
+                when (e.target) {
+                    ExerciseTarget.REPS -> {
+                        NumberUnitField("Total reps done", reps, "of ${goal.toInt()}", { v -> reps = v.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth())
+                        ChipFlow {
+                            listOf(e.reps, 5, 1).distinct().filter { it > 0 }.forEach { n ->
+                                AssistChip(onClick = { reps = ((reps.toIntOrNull() ?: 0) + n).toString() }, label = { Text("+$n", maxLines = 1) })
+                            }
+                            AssistChip(onClick = { reps = goal.toInt().toString() }, label = { Text("All done", maxLines = 1) })
+                        }
+                    }
+                    ExerciseTarget.TIME -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            NumberUnitField("Minutes", min, "min", { v -> min = v.filter(Char::isDigit).take(3) }, Modifier.weight(1f))
+                            NumberUnitField("Seconds", sec, "s", { v -> sec = v.filter(Char::isDigit).take(2) }, Modifier.weight(1f))
+                        }
+                        Text("Goal ${ExerciseProgress.clock(goal.toInt())} in total", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
+                        ChipFlow {
+                            AssistChip(onClick = { val t = (min.toIntOrNull() ?: 0) * 60 + (sec.toIntOrNull() ?: 0) + e.targetSec; min = (t / 60).toString(); sec = (t % 60).toString() }, label = { Text("+${ExerciseProgress.clock(e.targetSec)}", maxLines = 1) })
+                            AssistChip(onClick = { min = (goal.toInt() / 60).toString(); sec = (goal.toInt() % 60).toString() }, label = { Text("All done", maxLines = 1) })
+                        }
+                    }
+                    ExerciseTarget.DISTANCE -> {
+                        NumberUnitField("Distance done", km, "of ${ExerciseProgress.km(e.targetKm)} km", { v ->
+                            val clean = v.replace(',', '.').filter { it.isDigit() || it == '.' }
+                            if (clean.count { it == '.' } <= 1) km = clean.take(6)
+                        }, Modifier.fillMaxWidth(), decimal = true)
+                        ChipFlow {
+                            listOf(0.5, 1.0).forEach { n ->
+                                AssistChip(onClick = { km = ExerciseProgress.km((km.toDoubleOrNull() ?: 0.0) + n) }, label = { Text("+${ExerciseProgress.km(n)} km", maxLines = 1) })
+                            }
+                            AssistChip(onClick = { km = ExerciseProgress.km(e.targetKm) }, label = { Text("All done", maxLines = 1) })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                when (e.target) {
+                    ExerciseTarget.REPS -> onSave(reps.toIntOrNull() ?: 0, null, null)
+                    ExerciseTarget.TIME -> onSave(null, (min.toIntOrNull() ?: 0) * 60 + (sec.toIntOrNull() ?: 0).coerceAtMost(59), null)
+                    ExerciseTarget.DISTANCE -> onSave(null, null, km.toDoubleOrNull() ?: 0.0)
+                }
+            }) { Text("Save", maxLines = 1) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1) } },
+    )
 }
 
 @Composable

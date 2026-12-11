@@ -1,5 +1,6 @@
 package com.dailyfocus.app.ui.screens
 
+import com.dailyfocus.app.domain.ExerciseProgress
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.AnimatedVisibility
@@ -305,13 +306,35 @@ fun GymTemplateEditScreen(vm: MainViewModel, nav: NavHostController, id: String)
                     OutlinedTextField(e.name, { exercises[i] = e.copy(name = it) }, label = { Text("Exercise", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, modifier = Modifier.weight(1f))
                     IconButton(onClick = { exercises.removeAt(i) }) { Icon(Icons.Filled.Delete, "Remove ${e.name}") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField("Sets", e.sets, { exercises[i] = e.copy(sets = it) }, Modifier.weight(1f), min = 1, max = 20)
-                    NumberField("Reps", e.reps, { exercises[i] = e.copy(reps = it) }, Modifier.weight(1f), min = 0, max = 200)
-                    if (cfg.gym.weightTracking) NumberField("Weight", e.weight?.toInt() ?: 0, { exercises[i] = e.copy(weight = it.toDouble().takeIf { w -> w > 0 }) }, Modifier.weight(1f), min = 0, max = 1000, suffix = "kg")
+                Text("Measure by", style = MaterialTheme.typography.labelLarge)
+                ChipFlow {
+                    ChoiceChip(e.target == ExerciseTarget.REPS, "Reps", { exercises[i] = e.copy(target = ExerciseTarget.REPS, reps = if (e.reps > 0) e.reps else 10) }, Icons.Filled.Repeat)
+                    ChoiceChip(e.target == ExerciseTarget.TIME, "Time", { exercises[i] = e.copy(target = ExerciseTarget.TIME, durationSec = e.durationSec ?: 60) }, Icons.Filled.Timer)
+                    ChoiceChip(e.target == ExerciseTarget.DISTANCE, "Distance (km)", { exercises[i] = e.copy(target = ExerciseTarget.DISTANCE, sets = 1, distanceKm = e.distanceKm ?: 2.0) }, Icons.Filled.Straighten)
+                }
+                when (e.target) {
+                    ExerciseTarget.REPS -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NumberField("Sets", e.sets, { exercises[i] = e.copy(sets = it) }, Modifier.weight(1f), min = 1, max = 20)
+                        NumberField("Reps", e.reps, { exercises[i] = e.copy(reps = it) }, Modifier.weight(1f), min = 1, max = 500)
+                        if (cfg.gym.weightTracking) NumberField("Weight", e.weight?.toInt() ?: 0, { exercises[i] = e.copy(weight = it.toDouble().takeIf { w -> w > 0 }) }, Modifier.weight(1f), min = 0, max = 1000, suffix = "kg")
+                    }
+                    ExerciseTarget.TIME -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NumberField("Rounds", e.sets, { exercises[i] = e.copy(sets = it) }, Modifier.weight(1f), min = 1, max = 20)
+                        NumberField("Min", (e.durationSec ?: 60) / 60, { m -> exercises[i] = e.copy(durationSec = (m * 60 + (e.durationSec ?: 60) % 60).coerceAtLeast(1)) }, Modifier.weight(1f), min = 0, max = 300)
+                        NumberField("Sec", (e.durationSec ?: 60) % 60, { sec -> exercises[i] = e.copy(durationSec = ((e.durationSec ?: 60) / 60 * 60 + sec).coerceAtLeast(1)) }, Modifier.weight(1f), min = 0, max = 59)
+                    }
+                    ExerciseTarget.DISTANCE -> {
+                        var kmText by remember(e.id) { mutableStateOf(e.distanceKm?.let { ExerciseProgress.km(it) } ?: "") }
+                        NumberUnitField("Distance", kmText, "km", { v ->
+                            val clean = v.replace(',', '.').filter { it.isDigit() || it == '.' }
+                            if (clean.count { it == '.' } <= 1) {
+                                kmText = clean.take(6)
+                                clean.toDoubleOrNull()?.takeIf { it > 0 }?.let { exercises[i] = e.copy(distanceKm = it, sets = 1) }
+                            }
+                        }, Modifier.fillMaxWidth(), decimal = true)
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField("Duration", e.durationSec ?: 0, { exercises[i] = e.copy(durationSec = it.takeIf { d -> d > 0 }) }, Modifier.weight(1f), min = 0, max = 3600, suffix = "s")
                     NumberField("Rest/sets", e.restBetweenSetsSec ?: tpl.restBetweenSetsSec, { exercises[i] = e.copy(restBetweenSetsSec = it) }, Modifier.weight(1f), min = 0, max = 900, suffix = "s")
                     NumberField("Rest after", e.restAfterSec ?: tpl.restBetweenExercisesSec, { exercises[i] = e.copy(restAfterSec = it) }, Modifier.weight(1f), min = 0, max = 900, suffix = "s")
                 }

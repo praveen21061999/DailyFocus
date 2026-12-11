@@ -29,6 +29,7 @@ class DailyFocusApp : Application() {
     override fun onCreate() {
         super.onCreate()
         notifier.createChannels()
+        notifier.cleanupChannels()
         scope.launch {
             if (db.classifications().count() == 0) db.classifications().upsertAll(DefaultClassifications.all(time.now()))
             // Restore and reconcile persisted timer/day state after process death or force-stop.

@@ -521,6 +521,7 @@ class DayEngine(
             if (day != null) endStandaloneBreak(s, day)
             return@op OpResult.Ok
         }
+        if (s.mode == TimerMode.WORKOUT) workoutBlock(s.workoutSessionId, null)?.let { return@op OpResult.NotAllowed(it) }
         val taskName = s.taskId?.let { db.tasks().get(it)?.name }.orEmpty()
         stopActive(s, "completed", TaskStatus.COMPLETED)
         afterTaskEnded(day, s.taskId, taskName)
@@ -545,6 +546,8 @@ class DayEngine(
         return op {
             val t = db.tasks().get(taskId) ?: return@op OpResult.NotAllowed("Task not found")
             if (t.status == TaskStatus.COMPLETED) return@op OpResult.Ok
+            val lastSession = db.workouts().getAllSessions().filter { it.taskId == t.id }.maxByOrNull { it.startedAt }
+            workoutBlock(lastSession?.id, t)?.let { return@op OpResult.NotAllowed(it) }
             setStatus(t, TaskStatus.COMPLETED, "Marked done") { it.copy(actualEndAt = now) }
             OpResult.Ok
         }
@@ -804,6 +807,8 @@ class DayEngine(
                 sessionId = session.id, exerciseId = e.id, name = e.name, setsPlanned = e.sets, reps = e.reps, weight = e.weight,
                 restBetweenSetsSec = e.restBetweenSetsSec ?: tpl?.restBetweenSetsSec ?: cfg.gym.restBetweenSetsSec,
                 restAfterSec = e.restAfterSec ?: tpl?.restBetweenExercisesSec ?: cfg.gym.restBetweenExercisesSec, sortOrder = i, notes = e.notes,
+                target = e.target, targetSec = if (e.target == ExerciseTarget.TIME) (e.durationSec ?: 60) else (e.durationSec ?: 0),
+                targetKm = e.distanceKm ?: 0.0,
             )
         })
         val planned = (tpl?.plannedMin ?: task.durationMin) * 60_000L
@@ -818,16 +823,17 @@ class DayEngine(
         openPhaseInterval(day, s)
     }
 
-    suspend fun completeSet(): OpResult = op {
+    suspend fun completeSet(reps: Int? = null): OpResult = op {
         val day = db.days().getOpen() ?: return@op OpResult.DayNotStarted
         val s = state()
         if (s.mode != TimerMode.WORKOUT) return@op OpResult.Stale
         val ws = s.workoutSessionId?.let { db.workouts().getSession(it) } ?: return@op OpResult.Stale
         val list = db.workouts().getExecutions(ws.id)
         val cur = list.getOrNull(ws.currentExerciseIndex) ?: return@op OpResult.NotAllowed("All exercises are done")
-        val done = cur.setsDone + 1
-        val finished = done >= cur.setsPlanned
-        db.workouts().upsertExecution(cur.copy(setsDone = done, completed = finished))
+        val upd = ExerciseProgress.addSet(cur, reps)
+        val done = upd.setsDone
+        val finished = upd.completed
+        db.workouts().upsertExecution(upd)
         val nextIndex = if (finished) (ws.currentExerciseIndex + 1 until list.size).firstOrNull { !list[it].completed } ?: list.size else ws.currentExerciseIndex
         db.workouts().upsertSession(ws.copy(currentExerciseIndex = nextIndex, currentSet = if (finished) 1 else done + 1))
         val restSec = if (finished) cur.restAfterSec else cur.restBetweenSetsSec
@@ -840,11 +846,42 @@ class DayEngine(
         val ws = s.workoutSessionId?.let { db.workouts().getSession(it) } ?: return@op OpResult.Stale
         val list = db.workouts().getExecutions(ws.id)
         val ex = list.firstOrNull { it.id == executionId } ?: return@op OpResult.Stale
-        db.workouts().upsertExecution(ex.copy(completed = true, setsDone = maxOf(ex.setsDone, ex.setsPlanned)))
+        db.workouts().upsertExecution(ExerciseProgress.fillToGoal(ex))
         val updated = db.workouts().getExecutions(ws.id)
         val next = updated.indexOfFirst { !it.completed }.let { if (it < 0) updated.size else it }
         db.workouts().upsertSession(ws.copy(currentExerciseIndex = next, currentSet = 1))
         OpResult.Ok
+    }
+
+    /**
+     * Records how much of an exercise was actually done (totals: reps, seconds, km). Works during the
+     * workout and also for a finished session, so numbers can be corrected afterwards.
+     */
+    suspend fun logExercise(executionId: String, reps: Int? = null, sec: Int? = null, km: Double? = null): OpResult = op {
+        val ex = db.workouts().getAllExecutions().firstOrNull { it.id == executionId } ?: return@op OpResult.Stale
+        db.workouts().upsertExecution(ExerciseProgress.withProgress(ex, reps, sec, km))
+        db.workouts().getSession(ex.sessionId)?.let { ws ->
+            val updated = db.workouts().getExecutions(ws.id)
+            val next = updated.indexOfFirst { !it.completed }.let { if (it < 0) updated.size else it }
+            val cur = updated.getOrNull(next)
+            db.workouts().upsertSession(ws.copy(currentExerciseIndex = next, currentSet = ((cur?.setsDone ?: 0) + 1).coerceAtMost(cur?.setsPlanned ?: 1)))
+        }
+        OpResult.Ok
+    }
+
+    /** Null when the workout may be completed, otherwise the reason it may not. */
+    private suspend fun Tx.workoutBlock(sessionId: String?, task: TaskEntity?): String? {
+        if (!cfg.gym.requireAllExercises || !cfg.features.gymMode) return null
+        if (sessionId == null) {
+            // Marking a never-started workout as done from the list.
+            val tplId = task?.workoutTemplateId
+            if (task != null && task.timerType == TimerType.WORKOUT && tplId != null && db.workouts().getExercises(tplId).isNotEmpty())
+                return "Start the workout and finish every exercise to complete \"${task.name}\"."
+            return null
+        }
+        val list = db.workouts().getExecutions(sessionId)
+        if (list.isEmpty() || list.all { it.completed }) return null
+        return ExerciseProgress.remainingSummary(list) + ". Log them or tick them done to finish."
     }
 
     suspend fun startRest(seconds: Int? = null): OpResult = op {
