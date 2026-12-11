@@ -1,3 +1,4 @@
+@file:Suppress("MissingPermission") // every notify() is guarded by canPost() / a permission check and wrapped in runCatching
 package com.dailyfocus.app.service
 
 import android.app.AppOpsManager

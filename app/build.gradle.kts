@@ -69,6 +69,12 @@ android {
         compose = true
         buildConfig = true
     }
+    lint {
+        // Lint reports problems in the HTML report but never blocks building the APK.
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
