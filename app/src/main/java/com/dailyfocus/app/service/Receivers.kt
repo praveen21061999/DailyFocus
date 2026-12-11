@@ -69,6 +69,7 @@ class AndroidEffects(
         alarms.schedulePhase(state)
         alarms.scheduleOvertime(state)
         alarms.scheduleIdle(openInterval, day)
+        runCatching { notifier.syncWatch(state, settings) }
         if (state.mode == TimerMode.NONE || !settings.notifications.persistentTimer || !settings.notifications.enabled(NotificationEvents.ACTIVE)) {
             TimerService.latest = null
             if (TimerService.running) runCatching { context.startService(Intent(context, TimerService::class.java).setAction(TimerService.STOP)) }

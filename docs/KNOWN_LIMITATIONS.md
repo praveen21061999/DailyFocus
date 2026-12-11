@@ -34,3 +34,8 @@
 * **Calendar import is read-only** (READ_CALENDAR). All-day events are skipped. Events moved or deleted in the calendar update pending imported tasks the next time the day is opened.
 * **Wear OS companion is not included yet.** It needs a separate watch module and Google Play services (Data Layer API) and must be tested on a watch or emulator; it is planned as a separate step.
 * Database schema is now **version 2** (habits). The migration from version 1 is explicit; no data is dropped.
+
+## Smartwatches (v5.2)
+- Alerts (Pomodoro done, break over, upcoming task, idle, end day...) are normal notifications, so any watch that mirrors phone notifications shows them. Buttons appear on Wear OS / Galaxy Watch; most fitness bands show text only.
+- Watches skip ongoing notifications, so the running timer is mirrored as a second quiet card ("Smartwatch timer card" channel). It shows the task, phase and end *clock time* (watches can't run a live countdown from a phone notification). It is reposted only on start, pause, resume, phase change or extend. Turn it off in Settings → Notifications → Show timer on smartwatch.
+- The watch's own companion app (Mi Fitness, Zepp, Galaxy Wearable, NoiseFit...) must have Kairo enabled for notifications.

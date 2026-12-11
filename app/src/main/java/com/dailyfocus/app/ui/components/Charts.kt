@@ -271,3 +271,20 @@ fun MetricTile(label: String, value: String, icon: ImageVector, accent: Color, m
         }
     }
 }
+
+
+/** Small stat used inside grouped dashboard cards: icon, value, label stacked and centred. */
+@Composable
+fun CompactStat(label: String, value: String, icon: ImageVector, accent: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier.semantics(mergeDescendants = true) { contentDescription = "$label: $value" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(accent.copy(alpha = if (DF.tokens.dark) 0.25f else 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = DF.tokens.textSecondary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    }
+}

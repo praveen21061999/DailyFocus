@@ -1,5 +1,6 @@
 package com.dailyfocus.app.ui.components
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -201,14 +202,25 @@ fun Legend(slices: List<DonutSlice>, total: Long, onClick: (String) -> Unit) {
 
 @Composable
 fun WeekdaySelector(mask: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val t = DF.tokens
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         DayOfWeek.entries.forEach { d ->
             val on = Recurrence.maskHas(mask, d)
-            FilterChip(
-                selected = on, onClick = { onChange(mask xor Recurrence.bit(d)) },
-                label = { Text(d.name.take(2).lowercase().replaceFirstChar(Char::uppercase)) },
-                modifier = Modifier.weight(1f).semantics { contentDescription = d.name.lowercase() + if (on) " selected" else "" },
-            )
+            Box(
+                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp))
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                    .border(1.dp, if (on) MaterialTheme.colorScheme.primary else t.border, RoundedCornerShape(12.dp))
+                    .clickable { onChange(mask xor Recurrence.bit(d)) }
+                    .semantics { contentDescription = d.name.lowercase() + if (on) " selected" else "" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    d.name.take(2).lowercase().replaceFirstChar(Char::uppercase),
+                    style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1, softWrap = false,
+                )
+            }
         }
     }
 }

@@ -249,15 +249,36 @@ fun DashboardScreen(vm: MainViewModel, nav: NavHostController) {
             val visible = enabled.filter { cfg.features.streaks || (it.id != DashboardWidgets.STREAK && it.id != DashboardWidgets.LONGEST_STREAK) }
                 .filter { cfg.features.gymMode || it.id != DashboardWidgets.GYM }
                 .filter { cfg.features.pomodoro || it.id != DashboardWidgets.POMODOROS }
-            val cols = if (wide) 4 else if (cfg.dashboard.compactStats) 3 else 2
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                visible.chunked(cols).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { w ->
-                            val (icon, color) = style(w.id)
-                            MetricTile(DashboardWidgets.labels[w.id] ?: w.id, v(w.id), icon, color, Modifier.weight(1f))
+            val groups = listOf(
+                "Your day" to listOf(DashboardWidgets.PLANNED_START, DashboardWidgets.PLANNED_END, DashboardWidgets.ACTUAL_START, DashboardWidgets.ELAPSED, DashboardWidgets.REMAINING),
+                "Time spent" to listOf(DashboardWidgets.PRODUCTIVE, DashboardWidgets.BREAK, DashboardWidgets.IDLE, DashboardWidgets.GYM, DashboardWidgets.ENTERTAINMENT, DashboardWidgets.PERSONAL),
+                "Progress" to listOf(DashboardWidgets.COMPLETED, DashboardWidgets.PENDING, DashboardWidgets.MISSED, DashboardWidgets.POMODOROS, DashboardWidgets.STREAK, DashboardWidgets.LONGEST_STREAK),
+            )
+            val shortLabels = mapOf(
+                DashboardWidgets.PLANNED_START to "Planned start", DashboardWidgets.PLANNED_END to "Planned end",
+                DashboardWidgets.ACTUAL_START to "Started at", DashboardWidgets.REMAINING to "Left to do",
+                DashboardWidgets.STREAK to "Streak", DashboardWidgets.LONGEST_STREAK to "Best streak",
+                DashboardWidgets.ENTERTAINMENT to "Fun", DashboardWidgets.POMODOROS to "Pomodoros",
+            )
+            val visibleIds = visible.map { it.id }.toSet()
+            val cols = if (wide) 6 else 3
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                groups.forEach { (title, ids) ->
+                    val shown = ids.filter { it in visibleIds }
+                    if (shown.isNotEmpty()) DFCard {
+                        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            shown.chunked(cols).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    row.forEach { id ->
+                                        val (icon, color) = style(id)
+                                        CompactStat(shortLabels[id] ?: DashboardWidgets.labels[id] ?: id, v(id), icon, color, Modifier.weight(1f))
+                                    }
+                                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
                         }
-                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

@@ -264,6 +264,10 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
             SwitchRow("Vibration", n.vibrate, { v -> nt { it.copy(vibrate = v) } })
             SwitchRow("Show details on lock screen", n.lockScreenDetails, { v -> nt { it.copy(lockScreenDetails = v) } })
             SwitchRow("Persistent timer notification", n.persistentTimer, { v -> nt { it.copy(persistentTimer = v) } })
+            SwitchRow(
+                "Show timer on smartwatch", n.watchCard, { v -> nt { it.copy(watchCard = v) } },
+                description = "Watches don't show the ongoing timer, so Kairo sends a quiet copy with the task, end time and Pause / Complete buttons. Alerts always reach the watch.",
+            )
             SwitchRow("Start Day reminder", n.startDayReminder, { v -> nt { it.copy(startDayReminder = v) } })
             SwitchRow("End Day reminder", n.endDayReminder, { v -> nt { it.copy(endDayReminder = v) } })
             Stepper("Reminder lead time", n.leadMin, { v -> nt { it.copy(leadMin = v) } }, step = 5, min = 0, max = 120, suffix = " min")

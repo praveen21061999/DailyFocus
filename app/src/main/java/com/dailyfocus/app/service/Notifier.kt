@@ -28,10 +28,12 @@ object Channels {
     const val FOCUS = "df_focus"
     const val GYM = "df_gym"
     const val IDLE = "df_idle"
+    const val WATCH = "df_watch"
 }
 
 object NotificationIds {
     const val TIMER = 1
+    const val WATCH = 2
     const val EVENT_BASE = 100
     fun forEvent(event: String) = EVENT_BASE + (event.hashCode() and 0x3FF)
     fun forTask(event: String, taskId: String) = 2000 + ((event + taskId).hashCode() and 0xFFFF)
@@ -64,6 +66,10 @@ class Notifier(
                 },
                 NotificationChannel(Channels.IDLE, "Idle alerts", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Untracked time alerts"
+                },
+                NotificationChannel(Channels.WATCH, "Smartwatch timer card", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "A quiet copy of the running timer that smartwatches can show (watches skip ongoing notifications)"
+                    setSound(null, null); enableVibration(false); setShowBadge(false)
                 },
             ),
         )
@@ -150,33 +156,103 @@ class Notifier(
         } else {
             b.setShowWhen(false)
         }
-        if (cfg.features.notificationActions) {
-            val ex = mapOf(ActionReceiver.EXTRA_EXECUTION to state.executionId, ActionReceiver.EXTRA_VERSION to state.version.toString())
-            val pr = if (state.paused) action(ActionReceiver.RESUME, "Resume", ex) else action(ActionReceiver.PAUSE, "Pause", ex)
-            when (state.mode) {
-                TimerMode.TASK -> {
-                    b.addAction(pr)
-                    if (TimerMath.isBreakPhase(state.phase)) b.addAction(action(ActionReceiver.END_BREAK, "Resume task", ex))
-                    else if (snap.phaseOvertimeMs > 0) b.addAction(action(ActionReceiver.EXTEND, "+5 min", ex))
-                    else if (cfg.features.breakManagement) b.addAction(action(ActionReceiver.BREAK, "Break", ex))
-                    b.addAction(action(ActionReceiver.COMPLETE, "Complete", ex))
-                }
-                TimerMode.BREAK -> {
-                    b.addAction(pr)
-                    b.addAction(action(ActionReceiver.EXTEND, "+5 min", ex))
-                    b.addAction(action(ActionReceiver.END_BREAK, "End break", ex))
-                }
-                TimerMode.WORKOUT -> {
-                    b.addAction(pr)
-                    if (state.phase == Phase.WORKOUT_REST) b.addAction(action(ActionReceiver.NEXT_SET, "Next set", ex))
-                    else b.addAction(action(ActionReceiver.COMPLETE_SET, "Set done", ex))
-                    b.addAction(action(ActionReceiver.COMPLETE, "Finish", ex))
-                }
-                TimerMode.NONE -> Unit
-            }
-        }
+        timerActions(state, cfg, snap.phaseOvertimeMs > 0).forEach { b.addAction(it) }
+        b.setLocalOnly(true) // the watch gets its own card, see syncWatch()
         return b.build()
     }
+
+
+    private fun timerActions(state: ActiveTimerState, cfg: AppSettings, overtime: Boolean): List<NotificationCompat.Action> {
+        if (!cfg.features.notificationActions) return emptyList()
+        val ex = mapOf(ActionReceiver.EXTRA_EXECUTION to state.executionId, ActionReceiver.EXTRA_VERSION to state.version.toString())
+        val pr = if (state.paused) action(ActionReceiver.RESUME, "Resume", ex) else action(ActionReceiver.PAUSE, "Pause", ex)
+        return when (state.mode) {
+            TimerMode.TASK -> listOfNotNull(
+                pr,
+                when {
+                    TimerMath.isBreakPhase(state.phase) -> action(ActionReceiver.END_BREAK, "Resume task", ex)
+                    overtime -> action(ActionReceiver.EXTEND, "+5 min", ex)
+                    cfg.features.breakManagement -> action(ActionReceiver.BREAK, "Break", ex)
+                    else -> null
+                },
+                action(ActionReceiver.COMPLETE, "Complete", ex),
+            )
+            TimerMode.BREAK -> listOf(pr, action(ActionReceiver.EXTEND, "+5 min", ex), action(ActionReceiver.END_BREAK, "End break", ex))
+            TimerMode.WORKOUT -> listOf(
+                pr,
+                if (state.phase == Phase.WORKOUT_REST) action(ActionReceiver.NEXT_SET, "Next set", ex) else action(ActionReceiver.COMPLETE_SET, "Set done", ex),
+                action(ActionReceiver.COMPLETE, "Finish", ex),
+            )
+            TimerMode.NONE -> emptyList()
+        }
+    }
+
+    // ---------------------------------------------------------------- smartwatch card
+
+    @Volatile private var watchKey: String? = null
+
+    /**
+     * Wear OS and fitness bands (Mi, Amazfit, Noise, boAt, Galaxy Watch...) do not mirror ongoing
+     * notifications, so the running timer gets a second, quiet, dismissible card with the same
+     * title, status, end time and buttons. Reposted only when the timer meaningfully changes
+     * (start, pause, resume, phase change, extend), so the watch is not spammed.
+     */
+    suspend fun syncWatch(state: ActiveTimerState, cfg: AppSettings) {
+        val n = cfg.notifications
+        if (state.mode == TimerMode.NONE || !n.watchCard || !n.enabled(NotificationEvents.ACTIVE)) {
+            manager.cancel(NotificationIds.WATCH); watchKey = null
+            return
+        }
+        val endsAt = TimerMath.phaseEndsAt(state)
+        val key = listOf(state.executionId, state.mode, state.phase, state.paused, state.completedFocusCount, endsAt?.div(60_000)).joinToString("|")
+        if (key == watchKey) return
+        watchKey = key
+        val now = time.now()
+        val snap = TimerMath.snapshot(state, now)
+        val use24 = cfg.schedule.use24h
+        val task = state.taskId?.let { db.tasks().get(it) }
+        val name = when (state.mode) {
+            TimerMode.BREAK -> state.breakSessionId?.let { db.breaks().get(it)?.name } ?: "Break"
+            else -> task?.name ?: "Task"
+        }
+        val phase = when (state.phase) {
+            Phase.FOCUS -> "Focus ${state.completedFocusCount + 1}"
+            Phase.SHORT_BREAK -> "Short break"
+            Phase.LONG_BREAK -> "Long break"
+            Phase.BREAK -> "Break"
+            Phase.WORKOUT -> "Workout"
+            Phase.WORKOUT_REST -> "Rest"
+            Phase.RUNNING -> if (state.timerType == TimerType.STOPWATCH) "Stopwatch" else "Timer"
+        }
+        val text = when {
+            state.paused -> "$phase · Paused" + (snap.phaseRemainingMs?.takeIf { it > 0 }?.let { " · ${TimeUtil.formatDuration(it, false)} left" } ?: "")
+            endsAt != null && now < endsAt -> "$phase · ends ${TimeUtil.formatClock(endsAt, time.zone(), use24)}"
+            endsAt != null -> "$phase · overtime since ${TimeUtil.formatClock(endsAt, time.zone(), use24)}"
+            else -> "$phase · started ${TimeUtil.formatClock(now - snap.phaseElapsedMs, time.zone(), use24)}"
+        }
+        val icon = if (state.paused) "⏸" else "▶"
+        val actions = timerActions(state, cfg, snap.phaseOvertimeMs > 0)
+        val b = NotificationCompat.Builder(context, Channels.WATCH)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("$icon $name")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setSilent(!n.vibrate)
+            .setOnlyAlertOnce(false)
+            .setAutoCancel(false)
+            .setLocalOnly(false)
+            .setShowWhen(true).setWhen(now)
+            .setVisibility(if (n.lockScreenDetails) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE)
+            .setContentIntent(openApp("focus", 2))
+        if (n.vibrate) b.setVibrate(longArrayOf(0, 180))
+        actions.forEach { b.addAction(it) }
+        b.extend(NotificationCompat.WearableExtender().addActions(actions))
+        if (canPost()) runCatching { manager.notify(NotificationIds.WATCH, b.build()) }
+    }
+
+    fun cancelWatch() { manager.cancel(NotificationIds.WATCH); watchKey = null }
 
     fun showTimer(n: Notification) {
         if (canPost()) runCatching { manager.notify(NotificationIds.TIMER, n) }
@@ -221,7 +297,11 @@ class Notifier(
             .setContentIntent(openApp(routeFor(e), id))
             .setSilent(quiet || (!n.sound && !n.vibrate) || (!cfg.timer.sound && channelFor(e.event) == Channels.FOCUS))
         if (n.sound || n.vibrate) b.setDefaults((if (n.sound) Notification.DEFAULT_SOUND else 0) or (if (n.vibrate) Notification.DEFAULT_VIBRATE else 0))
-        if (cfg.features.notificationActions) actionsFor(e.event, ex, id).forEach { b.addAction(it) }
+        val acts = if (cfg.features.notificationActions) actionsFor(e.event, ex, id) else emptyList()
+        acts.forEach { b.addAction(it) }
+        // Same card on a smartwatch: buttons appear on Wear OS, and bands show title + text.
+        b.setLocalOnly(false).setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .extend(NotificationCompat.WearableExtender().addActions(acts))
         if (canPost()) runCatching { manager.notify(id, b.build()) }
         db.notificationRecords().insert(NotificationRecord(event = e.event, title = e.title, text = e.text, at = time.now(), taskId = e.taskId))
     }

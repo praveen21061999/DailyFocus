@@ -1,5 +1,8 @@
 package com.dailyfocus.app.ui.components
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
@@ -149,7 +152,7 @@ fun TypePicker(types: List<ActivityClassification>, selectedId: String?, onSelec
             val sel = selectedId == c.id
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(64.dp).clip(RoundedCornerShape(12.dp)).clickable { onSelect(c) }
+                modifier = Modifier.widthIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).clickable { onSelect(c) }
                     .semantics { contentDescription = c.name + if (sel) ", selected" else "" }.padding(vertical = 4.dp),
             ) {
                 Box(
@@ -158,7 +161,7 @@ fun TypePicker(types: List<ActivityClassification>, selectedId: String?, onSelec
                     contentAlignment = Alignment.Center,
                 ) { CategoryIcon(c, size = if (sel) 44.dp else 48.dp) }
                 Spacer(Modifier.height(4.dp))
-                Text(c.name, style = MaterialTheme.typography.labelSmall, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                Text(c.name, style = MaterialTheme.typography.labelSmall.copy(hyphens = androidx.compose.ui.text.style.Hyphens.None), fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 2.dp))
             }
         }
     }
@@ -177,23 +180,51 @@ fun DurationInput(minutes: Int, onChange: (Int) -> Unit, label: String = "Durati
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                hText, { v -> hText = v.filter(Char::isDigit).take(2); push() }, suffix = { Text("h") }, singleLine = true,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                modifier = Modifier.weight(1f), label = { Text("Hours", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            )
-            OutlinedTextField(
-                mText, { v -> mText = v.filter(Char::isDigit).take(3); push() }, suffix = { Text("min") }, singleLine = true,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                modifier = Modifier.weight(1f), label = { Text("Minutes", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NumberUnitField("Hours", hText, "h", { v -> hText = v.filter(Char::isDigit).take(2); push() }, Modifier.weight(1f))
+            NumberUnitField("Minutes", mText, "min", { v -> mText = v.filter(Char::isDigit).take(3); push() }, Modifier.weight(1f))
         }
         Spacer(Modifier.height(6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(15, 25, 30, 45, 60, 90, 120).forEach { m ->
                 FilterChip(minutes == m, { onChange(m) }, label = { Text(minutesLabel(m)) })
             }
+        }
+    }
+}
+
+
+/** Number box where the unit sits right next to the value ("1 h"), centred, instead of pinned to the far edge. */
+@Composable
+fun NumberUnitField(label: String, value: String, unit: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val borderColor = if (focused) MaterialTheme.colorScheme.primary else DF.tokens.border
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp))
+            .border(if (focused) 2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { focus.requestFocus() }
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = if (focused) MaterialTheme.colorScheme.primary else DF.tokens.textSecondary, maxLines = 1)
+        Row(verticalAlignment = Alignment.Bottom) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = value, onValueChange = onChange, singleLine = true,
+                textStyle = MaterialTheme.typography.headlineSmall.copy(
+                    color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                ),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                interactionSource = source,
+                modifier = Modifier.focusRequester(focus).width(IntrinsicSize.Min).widthIn(min = 16.dp)
+                    .semantics { contentDescription = "$label, $value $unit" },
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(unit, style = MaterialTheme.typography.titleMedium, color = DF.tokens.textSecondary, modifier = Modifier.padding(bottom = 2.dp))
         }
     }
 }

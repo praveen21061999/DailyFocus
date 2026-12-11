@@ -281,6 +281,8 @@ data class NotificationPrefs(
     val vibrate: Boolean = true,
     val lockScreenDetails: Boolean = true,
     val persistentTimer: Boolean = true,
+    /** Extra quiet card for the running timer so smartwatches (which skip ongoing notifications) show it. */
+    val watchCard: Boolean = true,
     val leadMin: Int = 5,
     val snoozeMin: Int = 10,
     val quietHours: Boolean = false,
