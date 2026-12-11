@@ -93,12 +93,12 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
             TextSetting("Your name", s.profile.username) { v -> u { it.copy(profile = it.profile.copy(username = v)) } }
             TextSetting("Custom greeting (optional)", s.profile.greeting) { v -> u { it.copy(profile = it.profile.copy(greeting = v)) } }
             Text("Launcher icon", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChipFlow {
                 FilterChip(s.profile.launcherIcon == 0, { u { it.copy(profile = it.profile.copy(launcherIcon = 0)) } }, label = { Text("Blue", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 FilterChip(s.profile.launcherIcon == 1, { u { it.copy(profile = it.profile.copy(launcherIcon = 1)) } }, label = { Text("Midnight", maxLines = 1, overflow = TextOverflow.Ellipsis) })
             }
             Text("The in-app name can be anything. The name under the launcher icon stays \"Kairo\": Android doesn't let apps rename themselves. Some launchers take a moment to show the new icon.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChipFlow {
                 FilterChip(s.profile.headerStyle == "standard", { u { it.copy(profile = it.profile.copy(headerStyle = "standard")) } }, label = { Text("Standard header", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 FilterChip(s.profile.headerStyle == "compact", { u { it.copy(profile = it.profile.copy(headerStyle = "compact")) } }, label = { Text("Compact header", maxLines = 1, overflow = TextOverflow.Ellipsis) })
             }
@@ -113,7 +113,7 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
                 }
             }
             Text("Theme", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChipFlow {
                 ThemeMode.entries.forEach { m -> FilterChip(a.themeMode == m, { u { it.copy(appearance = it.appearance.copy(themeMode = m)) } }, label = { Text(m.name.lowercase().replaceFirstChar(Char::uppercase)) }) }
             }
             fun ap(f: (Appearance) -> Appearance) = u { it.copy(appearance = f(it.appearance)) }
@@ -130,7 +130,7 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
             Text("Changing a color switches the style to Custom. Custom colors apply to the light theme; the dark theme derives from your primary and secondary colors.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
             NavRow("Task type colors") { nav.navigate("classifications") }
             Text("Font", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChipFlow {
                 listOf("default" to "Default", "serif" to "Serif", "mono" to "Mono", "rounded" to "Sans").forEach { (k, l) -> FilterChip(a.font == k, { ap { it.copy(font = k) } }, label = { Text(l, maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
             }
             Text("Font size ${(a.fontScale * 100).toInt()}%")
@@ -174,7 +174,7 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
                 }
             }
             Text("When two templates match a day", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChipFlow {
                 FilterChip(sc.templateConflict == TemplateConflictPolicy.ASK, { sch { it.copy(templateConflict = TemplateConflictPolicy.ASK) } }, label = { Text("Ask me", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 FilterChip(sc.templateConflict == TemplateConflictPolicy.HIGHEST_PRIORITY, { sch { it.copy(templateConflict = TemplateConflictPolicy.HIGHEST_PRIORITY) } }, label = { Text("Use highest priority", maxLines = 1, overflow = TextOverflow.Ellipsis) })
             }
@@ -274,7 +274,7 @@ fun SettingsScreen(vm: MainViewModel, nav: NavHostController) {
             Stepper("Snooze duration", n.snoozeMin, { v -> nt { it.copy(snoozeMin = v) } }, step = 5, min = 5, max = 120, suffix = " min")
             Stepper("Repeat reminders every", n.repeatMin, { v -> nt { it.copy(repeatMin = v) } }, step = 5, min = 0, max = 120, suffix = " min")
             Text("Idle alert after", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChipFlow {
                 listOf(5, 10, 15, 30, 60).forEach { m -> FilterChip(n.idleThresholdMin == m, { nt { it.copy(idleThresholdMin = m) } }, label = { Text("$m", maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
             }
             Stepper("Custom idle threshold", n.idleThresholdMin, { v -> nt { it.copy(idleThresholdMin = v) } }, step = 1, min = 1, max = 600, suffix = " min")

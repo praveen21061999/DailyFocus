@@ -27,7 +27,10 @@ data class AppSettings(
 )
 
 @Serializable
-enum class FocusSound(val label: String) { NONE("Off"), RAIN("Rain"), WHITE("White noise"), BROWN("Brown noise"), CAFE("Café"), OCEAN("Ocean waves") }
+enum class FocusSound(val label: String) {
+    NONE("Off"), WHITE("White noise"), PINK("Pink noise"), BROWN("Brown noise"), RAIN("Rain"), STREAM("Forest stream"),
+    OCEAN("Ocean waves"), CAFE("Café"), FAN("Fan"), DEEP("Deep focus 40 Hz"),
+}
 
 /** Settings for focus sounds, distraction guard, calendar import, weekly review, estimates and achievements. */
 @Serializable

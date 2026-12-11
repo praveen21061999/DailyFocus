@@ -377,8 +377,8 @@ fun FocusExtrasSettings(vm: MainViewModel, ex: ExtrasSettings) {
     LaunchedEffect(Unit) { refresh++ }
 
     Text("Focus sound", style = MaterialTheme.typography.labelLarge)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(FocusSound.entries) { s -> FilterChip(ex.focusSound == s, { upd { it.copy(focusSound = s) } }, label = { Text(s.label, maxLines = 1) }) }
+    ChipFlow {
+        FocusSound.entries.forEach { s -> ChoiceChip(ex.focusSound == s, s.label, { upd { it.copy(focusSound = s) } }) }
     }
     if (ex.focusSound != FocusSound.NONE) {
         Text("Volume ${(ex.soundVolume * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
@@ -480,4 +480,40 @@ fun WeeklyReviewSettings(vm: MainViewModel, ex: ExtrasSettings, use24: Boolean) 
         TimeField("Time", ex.weeklyReviewMin, use24, { m -> m?.let { v -> vm.updateSettings { it.copy(extras = it.extras.copy(weeklyReviewMin = v)) } } }, Modifier.fillMaxWidth())
     }
     SwitchRow("Smart duration suggestions", ex.smartEstimates, { v -> vm.updateSettings { it.copy(extras = it.extras.copy(smartEstimates = v)) } }, "Suggest durations from how long similar tasks really took")
+}
+
+
+// ============================================================================ Focus-screen sound bar
+
+/** One-tap focus sound control on the Focus screen: shows the current sound, opens a picker with volume. */
+@Composable
+fun FocusSoundBar(vm: MainViewModel, ex: ExtrasSettings) {
+    var open by remember { mutableStateOf(false) }
+    val on = ex.focusSound != FocusSound.NONE
+    AssistChip(
+        onClick = { open = true },
+        label = { Text(if (on) "Sound: ${ex.focusSound.label}" else "Focus sound: Off", maxLines = 1, softWrap = false) },
+        leadingIcon = { Icon(if (on) Icons.Filled.Headphones else Icons.Filled.VolumeOff, null, Modifier.size(18.dp)) },
+    )
+    if (open) {
+        fun upd(f: (ExtrasSettings) -> ExtrasSettings) = vm.updateSettings { it.copy(extras = f(it.extras)) }
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text("Focus sound") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Plays while you focus, pauses on breaks. Made on the phone, works offline.", style = MaterialTheme.typography.bodySmall, color = DF.tokens.textSecondary)
+                    ChipFlow {
+                        FocusSound.entries.forEach { s -> ChoiceChip(ex.focusSound == s, s.label, { upd { it.copy(focusSound = s) } }) }
+                    }
+                    if (on) {
+                        Text("Volume ${(ex.soundVolume * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
+                        Slider(ex.soundVolume, { v -> upd { it.copy(soundVolume = v) } }, valueRange = 0.05f..1f)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Done", maxLines = 1) } },
+            dismissButton = if (on) ({ TextButton(onClick = { vm.sound.preview(ex.focusSound, ex.soundVolume) }) { Text("Preview", maxLines = 1) } }) else null,
+        )
+    }
 }

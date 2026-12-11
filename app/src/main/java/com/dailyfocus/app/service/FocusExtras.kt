@@ -97,6 +97,7 @@ class FocusSoundPlayer(private val scope: CoroutineScope) {
             var dropFreq = 0.0
             var t = 0L
             var gain = 0.0
+            var p0 = 0.0; var p1 = 0.0; var p2 = 0.0
             try {
                 track.play()
                 while (isActive) {
@@ -123,6 +124,23 @@ class FocusSoundPlayer(private val scope: CoroutineScope) {
                             FocusSound.OCEAN -> {
                                 val wave = (sin(2 * PI * t / (rate * 9.0)) * 0.5 + 0.5)
                                 lp * (0.15 + 0.85 * wave * wave) * 0.9 + brown * 0.8
+                            }
+                            FocusSound.PINK -> {
+                                // Paul Kellet's economy pink filter: softer than white, easier to work with.
+                                p0 = 0.99765 * p0 + white * 0.0990460
+                                p1 = 0.96300 * p1 + white * 0.2965164
+                                p2 = 0.57000 * p2 + white * 1.0526913
+                                (p0 + p1 + p2 + white * 0.1848) * 0.06
+                            }
+                            FocusSound.STREAM -> {
+                                val babble = 0.65 + 0.35 * sin(2 * PI * 0.8 * t / rate + 3 * sin(2 * PI * 0.13 * t / rate))
+                                (lp - lp2) * 1.6 * babble + lp2 * 0.6
+                            }
+                            FocusSound.FAN -> brown * 2.6 + lp * 0.25 + sin(2 * PI * 120.0 * t / rate) * 0.025
+                            FocusSound.DEEP -> {
+                                // Soft 200 Hz tone pulsing 40 times a second over a quiet brown-noise bed.
+                                val pulse = 0.5 + 0.5 * sin(2 * PI * 40.0 * t / rate)
+                                sin(2 * PI * 200.0 * t / rate) * 0.10 * pulse + brown * 1.2
                             }
                             FocusSound.NONE -> 0.0
                         }

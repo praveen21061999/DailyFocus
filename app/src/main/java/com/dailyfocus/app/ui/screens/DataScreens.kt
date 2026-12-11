@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,7 +69,7 @@ fun ReportsScreen(vm: MainViewModel, nav: NavHostController) {
                 IconButton(onClick = { nav.navigate("streaks") }) { Icon(Icons.Filled.LocalFireDepartment, "Streaks") }
                 IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Filled.Settings, "Settings") }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChipFlow {
                 FilterChip(range == 0, { range = 0 }, label = { Text("Day", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 if (cfg.features.weeklyAnalytics) FilterChip(range == 1, { range = 1 }, label = { Text("Week", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 if (cfg.features.monthlyAnalytics) FilterChip(range == 2, { range = 2 }, label = { Text("Month", maxLines = 1, overflow = TextOverflow.Ellipsis) })
@@ -289,17 +290,37 @@ fun ClassificationsScreen(vm: MainViewModel, nav: NavHostController) {
                     ColorField("Color", e.colorHex, { e = e.copy(colorHex = it) })
                     if (!c.isSystem) {
                         Text("Report group", style = MaterialTheme.typography.labelLarge)
-                        ClassCategory.entries.filter { it != ClassCategory.IDLE }.chunked(3).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { row.forEach { cat -> FilterChip(e.category == cat, { e = e.copy(category = cat) }, label = { Text(categoryLabel(cat)) }) } }
+                        ChipFlow {
+                            ClassCategory.entries.filter { it != ClassCategory.IDLE }.forEach { cat ->
+                                ChoiceChip(e.category == cat, categoryLabel(cat), { e = e.copy(category = cat) })
+                            }
                         }
                     }
                     Text("Default timer", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TimerType.entries.forEach { tt -> FilterChip(e.defaultTimer == tt, { e = e.copy(defaultTimer = tt) }, label = { Text(tt.name.take(5).lowercase()) }) }
+                    ChipFlow {
+                        TimerType.entries.forEach { tt ->
+                            val label = when (tt) {
+                                TimerType.POMODORO -> "Pomodoro"
+                                TimerType.COUNTDOWN -> "Countdown"
+                                TimerType.STOPWATCH -> "Stopwatch"
+                                else -> tt.name.lowercase().replaceFirstChar(Char::uppercase)
+                            }
+                            ChoiceChip(e.defaultTimer == tt, label, { e = e.copy(defaultTimer = tt) })
+                        }
                     }
                     Text("Icon", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("work", "coffee", "gym", "movie", "person").forEach { ic -> FilterChip(e.icon == ic, { e = e.copy(icon = ic) }, label = { Text(ic, maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
+                    ChipFlow {
+                        IconChoices.forEach { (key, icon) ->
+                            val sel = e.icon == key
+                            val tint = hex(e.colorHex, DF.tokens.personal)
+                            Box(
+                                Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                                    .background(if (sel) tint else tint.copy(alpha = 0.12f))
+                                    .clickable { e = e.copy(icon = key) }
+                                    .semantics { contentDescription = key + if (sel) ", selected" else "" },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(icon, null, tint = if (sel) Color.White else tint, modifier = Modifier.size(22.dp)) }
+                        }
                     }
                     if (c.id != SystemClassIds.IDLE) SwitchRow("Enabled", e.enabled, { e = e.copy(enabled = it) })
                     SwitchRow("Counts toward streaks", e.countsForStreak, { e = e.copy(countsForStreak = it) })
@@ -489,7 +510,7 @@ fun BackupScreen(vm: MainViewModel, nav: NavHostController) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("From ${file.applicationName}, exported ${file.exportedAt.take(19).replace('T', ' ')} (schema ${file.schemaVersion}, ${file.exportType}).")
                     Text("${file.tasks.size} tasks · ${file.timeIntervals.size} time records · ${file.dailyTemplates.size} templates · ${file.gymTemplates.size} routines", style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChipFlow {
                         FilterChip(mode == RestoreMode.MERGE, { mode = RestoreMode.MERGE }, label = { Text("Merge", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                         FilterChip(mode == RestoreMode.REPLACE, { mode = RestoreMode.REPLACE }, label = { Text("Replace all", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                     }

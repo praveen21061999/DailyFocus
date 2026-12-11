@@ -41,7 +41,7 @@ fun OnboardingScreen(vm: MainViewModel) {
                     OutlinedTextField(username, { username = it.take(40) }, label = { Text("Your name (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(appName, { appName = it.take(40) }, label = { Text("App display name", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text("Theme", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChipFlow {
                         ThemeMode.entries.forEach { m -> FilterChip(theme == m, { theme = m }, label = { Text(m.name.lowercase().replaceFirstChar(Char::uppercase)) }) }
                     }
                 }

@@ -124,7 +124,7 @@ fun TasksScreen(vm: MainViewModel, nav: NavHostController) {
         } else if (v == 2) {
             Box(Modifier.fillMaxSize()) { TemplatesScreen(vm, nav, embedded = true) }
         } else Column(Modifier.fillMaxSize()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChipFlow {
                 listOf("All", "Open", "Done").forEachIndexed { i, l -> FilterChip(selected = filter == i, onClick = { filter = i }, label = { Text(l, maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
             }
             val shown = tasks.filter {

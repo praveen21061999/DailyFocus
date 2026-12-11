@@ -156,6 +156,7 @@ fun FocusScreen(vm: MainViewModel, nav: NavHostController) {
         }
         if (!fullScreen) {
             TimerControlsRow(vm, compact = false, showPrimary = false)
+            if (timer.mode != TimerMode.BREAK) FocusSoundBar(vm, cfg.extras)
             val focusSoFar = (task?.focusMs ?: 0)
             DFCard {
                 val rows = buildList {

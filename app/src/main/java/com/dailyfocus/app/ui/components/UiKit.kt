@@ -228,3 +228,21 @@ fun NumberUnitField(label: String, value: String, unit: String, onChange: (Strin
         }
     }
 }
+
+
+/** Chips that wrap onto the next line as whole chips; a label never breaks inside a chip. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChipFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChoiceChip(selected: Boolean, label: String, onClick: () -> Unit, icon: ImageVector? = null) {
+    FilterChip(
+        selected = selected, onClick = onClick,
+        label = { Text(label, maxLines = 1, softWrap = false) },
+        leadingIcon = icon?.let { { Icon(it, null, Modifier.size(18.dp)) } },
+    )
+}

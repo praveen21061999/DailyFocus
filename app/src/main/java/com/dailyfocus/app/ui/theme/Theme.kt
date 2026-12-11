@@ -82,6 +82,12 @@ private fun scaled(t: TextStyle, f: Float, family: FontFamily, heading: Boolean 
     hyphens = Hyphens.Auto,
 )
 
+/** Labels (buttons, chips, tabs) are short: break only between words and never hyphenate. */
+private fun label(t: TextStyle, f: Float, family: FontFamily) = t.copy(
+    fontSize = t.fontSize * f, lineHeight = t.lineHeight * f, fontFamily = family,
+    lineBreak = LineBreak.Simple, hyphens = Hyphens.None,
+)
+
 private fun onColorFor(c: Color): Color =
     Color(ColorUtils.onColor(android.graphics.Color.argb(255, (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())))
 
@@ -181,7 +187,7 @@ fun DailyFocusTheme(appearance: Appearance, content: @Composable () -> Unit) {
         headlineLarge = scaled(base.headlineLarge, f, family, heading = true), headlineMedium = scaled(base.headlineMedium, f, family, heading = true), headlineSmall = scaled(base.headlineSmall, f, family, heading = true),
         titleLarge = scaled(base.titleLarge, f, family, heading = true), titleMedium = scaled(base.titleMedium, f, family, heading = true), titleSmall = scaled(base.titleSmall, f, family, heading = true),
         bodyLarge = scaled(base.bodyLarge, f, family), bodyMedium = scaled(base.bodyMedium, f, family), bodySmall = scaled(base.bodySmall, f, family),
-        labelLarge = scaled(base.labelLarge, f, family), labelMedium = scaled(base.labelMedium, f, family), labelSmall = scaled(base.labelSmall, f, family),
+        labelLarge = label(base.labelLarge, f, family), labelMedium = label(base.labelMedium, f, family), labelSmall = label(base.labelSmall, f, family),
     )
     val r = appearance.cornerRadius.dp
     val shapes = Shapes(
